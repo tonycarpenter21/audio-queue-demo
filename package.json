@@ -59,7 +59,7 @@
     "@eslint/js": "^9.10.0",
     "@stylistic/stylelint-plugin": "^3.0.1",
     "@types/react-syntax-highlighter": "^15.5.13",
-    "cspell": "10.7.0",
+    "cspell": "9.8.0",
     "eslint": "^8.57.0",
     "eslint-plugin-perfectionist": "5.13.0",
     "eslint-plugin-react": "^7.35.2",
