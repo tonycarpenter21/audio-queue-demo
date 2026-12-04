@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/index.tsx", "src/setupTests.ts", "src/**/*.test.{ts,tsx}", "scripts/**/*.{js,mjs}"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{js,mjs}"],
+  "ignoreDependencies": ["eslint-config-react-app"]
+}

@@ -22,6 +22,10 @@ yarn-error.log*
 
 # production
 /build
+/build-public
 
 # cursor
 .cursorrules
+
+# Device diagnostics reports (npm run phone)
+/qa-reports

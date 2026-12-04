@@ -1,8 +1,15 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { MutableRefObject } from 'react';
+import { type JSX, lazy, MutableRefObject, Suspense } from 'react';
 import { AudioQueueVisualizerHandle } from '../AudioQueueVisualizer/AudioQueueVisualizer';
 import ExampleTab from '../ExampleTab';
 import { Example, ExampleTabs, ExampleTabRoutes, FadeOption } from '../types';
+
+/**
+ * Device diagnostics are only in builds for testing on a phone (npm run phone sets
+ * REACT_APP_DEVICE_QA). The comparison is written out here so the bundler drops the page from the
+ * public build entirely.
+ */
+const DiagnosticsPage = process.env.REACT_APP_DEVICE_QA === 'true' ? lazy(() => import('../Diagnostics/DiagnosticsPage')) : undefined;
 
 interface AppRoutesProps {
   examples: Record<string, Example[]>;
@@ -21,6 +28,16 @@ function AppRoutes({ examples, onFadeOptionChange, visualizerRefs }: AppRoutesPr
   return (
     <Routes>
       <Route element={<Navigate replace to={ExampleTabRoutes[ExampleTabs.QUEUE_MANAGEMENT]} />} path="/" />
+      {DiagnosticsPage && (
+        <Route
+          element={
+            <Suspense fallback={null}>
+              <DiagnosticsPage />
+            </Suspense>
+          }
+          path="/diagnostics"
+        />
+      )}
       {routableTabs.map((tab: ExampleTabs) => (
         <Route element={createExampleTabRoute(tab)} key={tab} path={ExampleTabRoutes[tab]} />
       ))}

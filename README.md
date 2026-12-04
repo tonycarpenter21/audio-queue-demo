@@ -26,6 +26,18 @@ In the project directory, you can run:
 
 ### `npm run format`
 
+### `npm run validate`
+
+Runs every check (versions, strictness, formatting, spelling, lint, types, unit tests, unused code,
+both builds) and a Chromium walkthrough of every tab. The walkthrough uses Playwright: after
+`npm install`, download its browser once with `npx playwright install chromium`.
+
+### `npm run phone` and `npm run phone:local`
+
+Build the demo with its device-testing tools (`/diagnostics`, `?trace`, `?record`) and serve it on
+your network for testing on a phone. `phone:local` first installs the `../audioq` checkout instead
+of the published package.
+
 ### `npm run deploy`
 
 When running it locally, open [http://localhost:3000](http://localhost:3000) to view it in the browser.

@@ -17,58 +17,53 @@ import {
   resumeAllWithFade,
   togglePauseAllWithFade,
   onQueueChange,
-  offQueueChange,
   onAudioStart,
-  offAudioStart,
   onAudioComplete,
-  offAudioComplete,
   onAudioPause,
   onAudioResume,
-  offAudioPause,
-  offAudioResume,
   QueueSnapshot,
-  AudioStartInfo,
   AudioCompleteInfo,
   QueueItem,
-  cleanWebpackFilename,
+  Unsubscribe,
   clearQueueAfterCurrent,
+  connectMediaSession,
+  getCurrentAudioInfo,
   getQueueItemInfo,
   getQueueLength,
-  setGlobalVolume
+  setGlobalVolume,
+  clearVolumeDucking,
+  setVolumeDucking
 } from 'audioq';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
 import './shared.css';
 import { audioFilesSoundEffectExamples, audioFilesVocalExamples, backgroundMusic, getRandomAudioFile } from './audio/audioFilesAndUtils';
 import { AudioQueueVisualizerHandle } from './AudioQueueVisualizer/AudioQueueVisualizer';
-import { createHandleAudioAndVisualizer, isAudioFileLooping, clearLoopingTracker } from './AudioQueueVisualizer/audioQueueVisualizerUtils';
+import { createHandleAudioAndVisualizer } from './AudioQueueVisualizer/audioQueueVisualizerUtils';
+import { displayName } from './audio/displayName';
 import BackgroundVisualizer from './BackgroundVisualizer/BackgroundVisualizer';
 import Footer from './Footer/Footer';
 import Header from './Header/Header';
-import { createExamples } from './MultiChannelExampleBlock/exampleData';
+import { createExamples, DEMO_DUCKING } from './MultiChannelExampleBlock/exampleData';
 import { Example, ExampleTabs, ExampleTabRoutes, FadeOption } from './types';
 import AppRoutes from './routes/AppRoutes';
 import { usePageTitle } from './hooks/usePageTitle';
+import { traceProgressBars, traceRequested } from './Diagnostics/progressTrace';
+import { startSessionRecording } from './Diagnostics/sessionRecorder';
 import { useAudioQueue } from './context/AudioQueueContext';
 import { useAudioQueueActions } from './hooks/useAudioQueueActions';
-
-interface ProgressTracking {
-  duration: number;
-  isPlaying: boolean;
-  pausedAt?: number;
-  startTime: number;
-}
+import { usePlaylistSettings } from './hooks/usePlaylistSettings';
+import { createV3Examples } from './MultiChannelExampleBlock/v3Examples';
 
 function App(): JSX.Element {
   const visualizerRef0 = useRef<AudioQueueVisualizerHandle>(null);
   const visualizerRef1 = useRef<AudioQueueVisualizerHandle>(null);
-  const progressTrackingRef = useRef<{ [channelNumber: number]: ProgressTracking }>({});
 
   const visualizerRefs = useMemo(() => [visualizerRef0, visualizerRef1], []);
 
   const getVisualizer = useCallback(
-    (channelNumber: number): AudioQueueVisualizerHandle | null => visualizerRefs[channelNumber].current,
+    (channelNumber: number): AudioQueueVisualizerHandle | null => visualizerRefs[channelNumber]?.current ?? null,
     [visualizerRefs]
   );
 
@@ -78,9 +73,11 @@ function App(): JSX.Element {
   // Get state and actions from context
   const { state } = useAudioQueue();
   const { pauseState, selectedFadeOption } = state;
-  const { setQueueState, setQueueLength, setPauseState, setFadeOption, resetAllStates } = useAudioQueueActions();
+  const { resetAllStates, setFadeOption, setPauseState, setQueueLength, setQueueState } = useAudioQueueActions();
 
   const [isDuckingEnabled, setIsDuckingEnabled] = useState<boolean>(false);
+  const [playlistSettings, playlistActions] = usePlaylistSettings();
+  const resetPlaylistSettings = playlistActions.reset;
 
   // Get current tab from route
   const getCurrentTabFromRoute = useCallback((): ExampleTabs => {
@@ -91,14 +88,23 @@ function App(): JSX.Element {
 
   const currentExampleTab: ExampleTabs = getCurrentTabFromRoute();
 
+  // The Audio Ducking tab opens with ducking on (leaving any tab turns it off again)
+  useEffect(() => {
+    if (currentExampleTab !== ExampleTabs.AUDIO_DUCKING) return;
+    setVolumeDucking(DEMO_DUCKING);
+    setIsDuckingEnabled(true);
+  }, [currentExampleTab]);
+
   // Update page title based on current tab
   usePageTitle(currentExampleTab);
 
   const handleAudioAndVisualizer = createHandleAudioAndVisualizer();
 
   // Comprehensive cleanup function to ensure all audio stops
-  const performFullCleanup = useCallback(async (): Promise<void> => {
-    await stopAllAudio();
+  // Synchronous on purpose: stopAllAudio takes effect immediately, and the next tab's own setup
+  // (ducking on the Audio Ducking tab) must come after this, never be undone by it.
+  const performFullCleanup = useCallback((): void => {
+    void stopAllAudio();
 
     visualizerRefs.forEach((ref) => {
       if (ref.current) {
@@ -110,14 +116,12 @@ function App(): JSX.Element {
     // Reset all state
     resetAllStates();
     setIsDuckingEnabled(false);
+    clearVolumeDucking();
 
-    // Reset global volume to 1
-    setGlobalVolume(1);
-
-    // Clear progress tracking
-    progressTrackingRef.current = {};
-    clearLoopingTracker();
-  }, [visualizerRefs, resetAllStates]);
+    // Reset global volume and the settings the playlist tab changes
+    void setGlobalVolume(1);
+    resetPlaylistSettings();
+  }, [visualizerRefs, resetAllStates, resetPlaylistSettings]);
 
   // Custom fade option change handler that clears queues on pause/resume tab
   const handleFadeOptionChange = useCallback(
@@ -144,10 +148,6 @@ function App(): JSX.Element {
         setPauseState(0, false);
         setPauseState(1, false);
         setIsDuckingEnabled(false);
-
-        // Clear progress tracking
-        progressTrackingRef.current = {};
-        clearLoopingTracker();
       }
     },
     [currentExampleTab, setFadeOption, visualizerRefs, setQueueState, setQueueLength, setPauseState]
@@ -158,7 +158,7 @@ function App(): JSX.Element {
       // Immediately update UI state for responsive feedback
       setPauseState(channelNumber, true);
       if (selectedFadeOption === 'None') {
-        pauseChannel(channelNumber);
+        void pauseChannel(channelNumber);
       } else {
         await pauseWithFade(selectedFadeOption, channelNumber);
       }
@@ -171,7 +171,7 @@ function App(): JSX.Element {
       // Immediately update UI state for responsive feedback
       setPauseState(channelNumber, false);
       if (selectedFadeOption === 'None') {
-        resumeChannel(channelNumber);
+        void resumeChannel(channelNumber);
       } else {
         await resumeWithFade(selectedFadeOption, channelNumber);
       }
@@ -182,14 +182,14 @@ function App(): JSX.Element {
   const togglePauseChannelWithFade = useCallback(
     async (channelNumber: number = 0): Promise<void> => {
       // Determine new state before toggle operation
-      const currentlyPaused: boolean = pauseState[channelNumber] || false;
+      const currentlyPaused: boolean = pauseState[channelNumber] ?? false;
       const newPausedState: boolean = !currentlyPaused;
 
       // Update UI state immediately for responsive feedback
       setPauseState(channelNumber, newPausedState);
 
       if (selectedFadeOption === 'None') {
-        togglePauseChannel(channelNumber);
+        void togglePauseChannel(channelNumber);
       } else {
         await togglePauseWithFade(selectedFadeOption, channelNumber);
       }
@@ -202,7 +202,7 @@ function App(): JSX.Element {
     setPauseState(0, true);
     setPauseState(1, true);
     if (selectedFadeOption === 'None') {
-      pauseAllChannels();
+      void pauseAllChannels();
     } else {
       await pauseAllWithFade(selectedFadeOption);
     }
@@ -213,7 +213,7 @@ function App(): JSX.Element {
     setPauseState(0, false);
     setPauseState(1, false);
     if (selectedFadeOption === 'None') {
-      resumeAllChannels();
+      void resumeAllChannels();
     } else {
       await resumeAllWithFade();
     }
@@ -230,44 +230,31 @@ function App(): JSX.Element {
     setPauseState(1, newPausedState);
 
     if (selectedFadeOption === 'None') {
-      togglePauseAllChannels();
+      void togglePauseAllChannels();
     } else {
       await togglePauseAllWithFade(selectedFadeOption);
     }
   }, [selectedFadeOption, pauseState, setPauseState]);
 
-  const handleAudioPause = useCallback(
-    (channelNumber: number) => (): void => {
-      const trackingInfo: ProgressTracking | undefined = progressTrackingRef.current[channelNumber];
-      if (trackingInfo && trackingInfo.isPlaying) {
-        // Record the pause time to preserve progress
-        trackingInfo.isPlaying = false;
-        trackingInfo.pausedAt = Date.now();
-      }
-    },
-    []
-  );
+  // Pauses can also come from outside the app (lock screen, phone calls, unplugged headphones),
+  // so the buttons follow the library's pause and resume events.
+  const handleAudioPause = useCallback((channelNumber: number) => (): void => setPauseState(channelNumber, true), [setPauseState]);
+  const handleAudioResume = useCallback((channelNumber: number) => (): void => setPauseState(channelNumber, false), [setPauseState]);
 
-  const handleAudioResume = useCallback(
-    (channelNumber: number) => (): void => {
-      const trackingInfo: ProgressTracking | undefined = progressTrackingRef.current[channelNumber];
-      if (trackingInfo && !trackingInfo.isPlaying && trackingInfo.pausedAt) {
-        // Adjust start time to account for pause duration
-        const pauseDuration: number = Date.now() - trackingInfo.pausedAt;
-        trackingInfo.startTime += pauseDuration;
-        trackingInfo.isPlaying = true;
-        delete trackingInfo.pausedAt;
-      }
-    },
-    []
-  );
+  // The browser's back and forward buttons change tabs without handleTabChange, so they clean up
+  // here. popstate fires before the router renders the new tab, so its own setup is kept.
+  useEffect(() => {
+    const onHistoryNavigation = (): void => performFullCleanup();
+    window.addEventListener('popstate', onHistoryNavigation);
+    return (): void => window.removeEventListener('popstate', onHistoryNavigation);
+  }, [performFullCleanup]);
 
   const handleTabChange = useCallback(
-    async (newTab: ExampleTabs) => {
-      await performFullCleanup();
+    (newTab: ExampleTabs): void => {
+      performFullCleanup();
 
       // Navigate to new tab
-      navigate(ExampleTabRoutes[newTab]);
+      void navigate(ExampleTabRoutes[newTab]);
     },
     [navigate, performFullCleanup]
   );
@@ -281,14 +268,12 @@ function App(): JSX.Element {
         visualizer.clearQueue();
 
         snapshot.items.forEach((item: QueueItem) => {
-          const cleanFileName: string = cleanWebpackFilename(item.fileName);
-          // Check if this audio file is being tracked as looping
-          const isLooping: boolean = isAudioFileLooping(item.fileName, channelNumber);
-          visualizer.addAudioFile(cleanFileName, item.duration, isLooping);
+          const title: unknown = item.metadata?.title;
+          visualizer.addAudioFile(typeof title === 'string' ? title : displayName(item.fileName), item.duration, item.isLooping);
         });
 
         const hasItems: boolean = snapshot.totalItems > 0;
-        const isPlaying: boolean = snapshot.items[0]?.isCurrentlyPlaying || false;
+        const isPlaying: boolean = snapshot.items[0]?.isCurrentlyPlaying ?? false;
 
         visualizer.setPlayingState(isPlaying);
         // Update queue state: true = empty, false = has items
@@ -300,29 +285,22 @@ function App(): JSX.Element {
   );
 
   const handleAudioStart = useCallback(
-    (channelNumber: number) =>
-      (info: AudioStartInfo): void => {
-        const visualizer: AudioQueueVisualizerHandle | null = getVisualizer(channelNumber);
-
-        progressTrackingRef.current[channelNumber] = {
-          duration: info.duration,
-          isPlaying: true,
-          startTime: Date.now()
-          // pausedAt is undefined initially
-        };
-
-        visualizer?.setPlayingState(true);
-        setQueueState(channelNumber, false);
-      },
-    [getVisualizer, setQueueState]
+    (channelNumber: number) => (): void => {
+      // A new item starts at 0: without this the bar keeps the previous item's position until
+      // the new file's duration is known.
+      getVisualizer(channelNumber)?.updateProgress(0);
+      getVisualizer(channelNumber)?.setPlayingState(true);
+      setQueueState(channelNumber, false);
+      // Opened with ?trace (from the diagnostics page): record what the progress bars show.
+      if (channelNumber === 0 && traceRequested()) traceProgressBars(currentExampleTab);
+    },
+    [currentExampleTab, getVisualizer, setQueueState]
   );
 
   const handleAudioComplete = useCallback(
     (channelNumber: number) =>
       (info: AudioCompleteInfo): void => {
         const visualizer: AudioQueueVisualizerHandle | null = getVisualizer(channelNumber);
-
-        delete progressTrackingRef.current[channelNumber];
 
         if (info.remainingInQueue === 0) {
           visualizer?.setPlayingState(false);
@@ -335,64 +313,32 @@ function App(): JSX.Element {
 
   const calculateProgress = useCallback((): void => {
     [0, 1].forEach((channelNumber) => {
-      const trackingInfo: ProgressTracking | undefined = progressTrackingRef.current[channelNumber];
       const visualizer: AudioQueueVisualizerHandle | null = getVisualizer(channelNumber);
-
-      if (trackingInfo && visualizer && trackingInfo.duration > 0) {
-        let progress: number;
-
-        if (trackingInfo.isPlaying) {
-          // Currently playing - calculate normal progress
-          const elapsed: number = Date.now() - trackingInfo.startTime;
-          progress = elapsed / trackingInfo.duration;
-
-          // For looping audio, restart progress when it exceeds 100%
-          if (progress >= 1.0) {
-            // Check if the current audio is looping
-            const nextAudio: { isLooping?: boolean } | null = visualizer.getNextAudio();
-            if (nextAudio?.isLooping) {
-              // Reset the start time to create a seamless loop animation
-              progressTrackingRef.current[channelNumber].startTime = Date.now() - (elapsed % trackingInfo.duration);
-              progress = (elapsed % trackingInfo.duration) / trackingInfo.duration;
-            } else {
-              progress = 1.0;
-            }
-          }
-        } else if (trackingInfo.pausedAt) {
-          // Currently paused - freeze progress at pause point
-          const elapsed: number = trackingInfo.pausedAt - trackingInfo.startTime;
-          progress = Math.min(1.0, elapsed / trackingInfo.duration);
-        } else {
-          // Not playing and no pause time recorded
-          return;
-        }
-
-        visualizer.updateProgress(progress);
-        // Always keep visualizer in playing state to show progress bar
-        visualizer.setPlayingState(true);
-      }
+      const info = getCurrentAudioInfo(channelNumber);
+      if (!visualizer || !info) return;
+      // Until the duration is known, progress is 0 (not whatever the last item reached).
+      visualizer.updateProgress(info.duration > 0 ? info.progress : 0);
+      visualizer.setPlayingState(true);
     });
   }, [getVisualizer]);
+
+  // Show channel 0 on the lock screen and in media notifications, with working buttons
+  useEffect(() => connectMediaSession({ channel: 0, seekOffsetMs: 10000 }), []);
+
+  // Opened with ?record (from the diagnostics page): record the session for device QA.
+  useEffect(() => startSessionRecording(), []);
 
   useEffect(() => {
     const channels: number[] = [0, 1];
 
-    // Set up audio event listeners
-    channels.forEach((channel) => {
-      onQueueChange(channel, handleQueueChange(channel));
-      onAudioStart(channel, handleAudioStart(channel));
-      onAudioComplete(channel, handleAudioComplete(channel));
-      onAudioPause(channel, handleAudioPause(channel));
-      onAudioResume(channel, handleAudioResume(channel));
-    });
-
-    // Handle browser tab visibility changes
-    const handleVisibilityChange = async (): Promise<void> => {
-      if (document.hidden) {
-        stopAllAudio();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Set up audio event listeners; each on* call returns its own unsubscribe function
+    const unsubscribes: Unsubscribe[] = channels.flatMap((channel) => [
+      onQueueChange(channel, handleQueueChange(channel)),
+      onAudioStart(channel, handleAudioStart(channel)),
+      onAudioComplete(channel, handleAudioComplete(channel)),
+      onAudioPause(channel, handleAudioPause(channel)),
+      onAudioResume(channel, handleAudioResume(channel))
+    ]);
 
     // Start animation loop
     let animationFrameId: number;
@@ -404,17 +350,7 @@ function App(): JSX.Element {
 
     // Cleanup function
     return (): void => {
-      // Remove ALL audio event listeners to prevent state confusion
-      channels.forEach((channel) => {
-        offQueueChange(channel);
-        offAudioStart(channel);
-        offAudioComplete(channel);
-        offAudioPause(channel);
-        offAudioResume(channel);
-      });
-
-      // Remove visibility listener
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      unsubscribes.forEach((unsubscribe) => unsubscribe());
 
       // Cancel animation frame
       cancelAnimationFrame(animationFrameId);
@@ -432,37 +368,44 @@ function App(): JSX.Element {
     performFullCleanup
   ]);
 
-  const examples: Record<string, Example[]> = createExamples(
-    handleAudioAndVisualizer,
-    queueAudio,
-    stopCurrentAudioInChannel,
-    stopAllAudioInChannel,
-    stopAllAudio,
-    pauseChannelWithFade,
-    resumeChannelWithFade,
-    togglePauseChannelWithFade,
-    pauseAllChannelsWithFade,
-    resumeAllChannelsWithFade,
-    togglePauseAllChannelsWithFade,
-    queueAudioPriority,
-    getRandomAudioFile,
-    audioFilesVocalExamples,
-    audioFilesSoundEffectExamples,
-    backgroundMusic,
-    selectedFadeOption,
-    clearQueueAfterCurrent,
-    getQueueItemInfo,
-    getQueueLength,
-    isDuckingEnabled,
-    setIsDuckingEnabled
-  );
+  const examples: Record<string, Example[]> = {
+    ...createV3Examples(playlistSettings, playlistActions),
+    ...createExamples(
+      handleAudioAndVisualizer,
+      queueAudio,
+      stopCurrentAudioInChannel,
+      stopAllAudioInChannel,
+      stopAllAudio,
+      pauseChannelWithFade,
+      resumeChannelWithFade,
+      togglePauseChannelWithFade,
+      pauseAllChannelsWithFade,
+      resumeAllChannelsWithFade,
+      togglePauseAllChannelsWithFade,
+      queueAudioPriority,
+      getRandomAudioFile,
+      audioFilesVocalExamples,
+      audioFilesSoundEffectExamples,
+      backgroundMusic,
+      selectedFadeOption,
+      clearQueueAfterCurrent,
+      getQueueItemInfo,
+      getQueueLength,
+      isDuckingEnabled,
+      setIsDuckingEnabled
+    )
+  };
 
   return (
     <div className="app">
       <BackgroundVisualizer />
       <div className="example-container">
         <Header currentExampleTab={currentExampleTab} onTabChange={handleTabChange} />
-        <AppRoutes examples={examples} onFadeOptionChange={handleFadeOptionChange} visualizerRefs={visualizerRefs} />
+        <AppRoutes
+          examples={examples}
+          onFadeOptionChange={(option) => void handleFadeOptionChange(option)}
+          visualizerRefs={visualizerRefs}
+        />
         <Footer />
       </div>
     </div>

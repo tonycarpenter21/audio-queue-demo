@@ -1,0 +1,130 @@
+/* eslint-disable no-console -- the recorder passes audioq's log on to the console, like the default logger */
+/**
+ * Records a whole testing session for device QA: audioq's debug log (events, lock-screen button
+ * presses, and pauses or plays the OS made by itself), page lifecycle events (locking the phone,
+ * switching apps), and channel 0's position every second. Turned on by opening any demo page with
+ * `?record` (the diagnostics page links to it). A small panel at the bottom of the page sends the
+ * recording, with a note of what you did and heard, to the computer running `npm run phone`.
+ */
+import { getCurrentAudioInfo, setQueueConfig } from 'audioq';
+import { postReport } from './report';
+
+/** One line of the recording. `t` is milliseconds since recording started. */
+interface RecordedEvent {
+  data?: unknown;
+  kind: 'audioq' | 'page' | 'position';
+  t: number;
+  text: string;
+  time: string;
+}
+
+const MAX_EVENTS: number = 3000;
+const POSITION_EVERY_MS: number = 1000;
+const PAGE_EVENTS: readonly string[] = ['pagehide', 'pageshow', 'focus', 'blur', 'freeze', 'resume'];
+
+/**
+ * Read once at startup (the app's redirects drop the query string), and only in device-testing
+ * builds (npm run phone sets REACT_APP_DEVICE_QA).
+ */
+const requestedAtStartup: boolean =
+  process.env.REACT_APP_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('record');
+
+let started = false;
+let events: RecordedEvent[] = [];
+const start = typeof performance === 'undefined' ? 0 : performance.now();
+
+const record = (kind: RecordedEvent['kind'], text: string, data?: unknown): void => {
+  if (events.length >= MAX_EVENTS) events.shift();
+  events.push({
+    kind,
+    t: Math.round(performance.now() - start),
+    text,
+    time: new Date().toISOString().slice(11, 23),
+    ...(data === undefined ? {} : { data })
+  });
+};
+
+/** A position line, written only when something changed (and once a minute regardless). */
+let lastPosition = '';
+let lastPositionAt = 0;
+const samplePosition = (): void => {
+  const info = getCurrentAudioInfo(0);
+  const state = 'mediaSession' in navigator ? navigator.mediaSession.playbackState : 'n/a';
+  const text = info
+    ? `${info.fileName} ${Math.round(info.currentTime)} ms ${info.isPaused ? 'paused' : info.isPlaying ? 'playing' : 'loading'}; lock screen: ${state}`
+    : `nothing on channel 0; lock screen: ${state}`;
+  const now = performance.now();
+  // The position moves every second while playing, so compare without it.
+  const comparable = text.replace(/ \d+ ms /, ' ');
+  if (comparable === lastPosition && !(info?.isPlaying ?? false) && now - lastPositionAt < 60000) return;
+  lastPosition = comparable;
+  lastPositionAt = now;
+  record('position', text);
+};
+
+/** The floating panel: event count, a note field and Send. Plain DOM, outside React. */
+const showPanel = (): void => {
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:8px;border-radius:8px;' +
+    'background:#1f2937;color:#fff;font:13px sans-serif;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px #0008';
+  const status = document.createElement('div');
+  const note = document.createElement('textarea');
+  note.placeholder = 'What did you do, and what did you hear? (e.g. "paused on lock screen, opened Messages, audio started by itself")';
+  note.rows = 2;
+  note.style.cssText = 'width:100%;box-sizing:border-box;font:13px sans-serif;';
+  const send = document.createElement('button');
+  send.textContent = 'Send recording';
+  send.style.cssText = 'padding:8px;font:14px sans-serif;';
+  const refresh = (message?: string): void => {
+    status.textContent = message ?? `● Recording: ${String(events.length)} events. Do the test, then describe it and send.`;
+  };
+  send.addEventListener('click', () => {
+    const body = { events, kind: 'session-recording', note: note.value };
+    void postReport(body).then((saved) => {
+      if (saved?.ok === true) {
+        events = [];
+        note.value = '';
+      }
+      refresh(saved?.message);
+    });
+  });
+  panel.append(status, note, send);
+  document.body.appendChild(panel);
+  refresh();
+  setInterval(() => {
+    if (document.activeElement !== note && status.textContent?.startsWith('●') === true) refresh();
+  }, 1000);
+};
+
+/** Whether the page was opened with `?record`. */
+export const recordingRequested = (): boolean => requestedAtStartup;
+
+/** Starts recording if the page was opened with `?record`. Safe to call more than once. */
+export const startSessionRecording = (): void => {
+  if (!requestedAtStartup || started) return;
+  started = true;
+  // audioq's debug log goes to the recording, and on to the on-page debug console as before.
+  setQueueConfig({
+    debug: true,
+    logger: {
+      debug: (...args: unknown[]): void => {
+        record('audioq', String(args[0]), args[1]);
+        console.debug(...args);
+      },
+      error: (...args: unknown[]): void => {
+        record('audioq', `error: ${String(args[0])}`, args[1]);
+        console.error(...args);
+      },
+      warn: (...args: unknown[]): void => {
+        record('audioq', `warning: ${String(args[0])}`, args[1]);
+        console.warn(...args);
+      }
+    }
+  });
+  document.addEventListener('visibilitychange', () => record('page', `page ${document.visibilityState}`));
+  PAGE_EVENTS.forEach((type) => window.addEventListener(type, () => record('page', type)));
+  setInterval(samplePosition, POSITION_EVERY_MS);
+  record('page', `recording started on ${window.location.pathname}`);
+  showPanel();
+};

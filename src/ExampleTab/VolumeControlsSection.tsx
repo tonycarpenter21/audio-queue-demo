@@ -1,6 +1,6 @@
 import VolumeSlider from '../VolumeSlider/VolumeSlider';
-import { setChannelVolume, setAllChannelsVolume, setGlobalVolume, getGlobalVolume } from 'audioq';
-import { useState, useEffect } from 'react';
+import { setChannelVolume, setAllChannelsVolume, setGlobalVolume, getGlobalVolume, setMuted, setChannelMuted, setChannelPan } from 'audioq';
+import { type JSX, useState, useEffect } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import Divider, { DividerOrientation } from '../Divider/Divider';
@@ -21,6 +21,25 @@ export default function VolumeControlsSection(): JSX.Element {
     setAllChannels: 100
   });
 
+  const [muted, setMutedState] = useState<{ all: boolean; channel0: boolean }>({ all: false, channel0: false });
+
+  const toggleMuteAll = (): void => {
+    setMuted(!muted.all);
+    setMutedState((prev) => ({ ...prev, all: !prev.all }));
+  };
+
+  const [pan1, setPan1] = useState<number>(0);
+
+  const panChannel1 = (pan: number): void => {
+    setChannelPan(1, pan);
+    setPan1(pan);
+  };
+
+  const toggleMuteChannel0 = (): void => {
+    setChannelMuted(0, !muted.channel0);
+    setMutedState((prev) => ({ ...prev, channel0: !prev.channel0 }));
+  };
+
   // Initialize global volume on mount
   useEffect(() => {
     const currentGlobalVolume: number = getGlobalVolume();
@@ -34,15 +53,18 @@ export default function VolumeControlsSection(): JSX.Element {
   useEffect(() => {
     return (): void => {
       // Reset all volumes to default when leaving the Volume & Looping tab
-      setChannelVolume(0, 1);
-      setChannelVolume(1, 1);
-      setAllChannelsVolume(1);
-      setGlobalVolume(1);
+      void setChannelVolume(0, 1);
+      void setChannelVolume(1, 1);
+      void setAllChannelsVolume(1);
+      void setGlobalVolume(1);
+      setMuted(false);
+      setChannelMuted(0, false);
+      setChannelPan(1, 0);
     };
   }, []);
 
   const handleChannelVolumeChange = (volume: number, channelNumber: number): void => {
-    setChannelVolume(channelNumber, volume);
+    void setChannelVolume(channelNumber, volume);
     setVolumeStates((prev) => ({
       ...prev,
       [`channel${channelNumber}`]: Math.round(volume * 100)
@@ -50,7 +72,7 @@ export default function VolumeControlsSection(): JSX.Element {
   };
 
   const handleSetAllChannelsVolumeChange = (volume: number): void => {
-    setAllChannelsVolume(volume);
+    void setAllChannelsVolume(volume);
     // Update all channel sliders to match
     setVolumeStates({
       channel0: Math.round(volume * 100),
@@ -61,7 +83,7 @@ export default function VolumeControlsSection(): JSX.Element {
   };
 
   const handleGlobalVolumeChange = (volume: number): void => {
-    setGlobalVolume(volume);
+    void setGlobalVolume(volume);
     setVolumeStates((prev) => ({
       ...prev,
       global: Math.round(volume * 100)
@@ -161,6 +183,63 @@ getGlobalVolume(); // Returns ${volumeStates.global / 100}
 // while preserving their 
 // relative volume levels
 `}
+          </SyntaxHighlighter>
+        </div>
+
+        <Divider hideOnMobile noMargin spanFullWidth />
+        <Divider hideOnDesktop noMargin />
+
+        {/* Muting */}
+        <div className="volume-control-item volume-control-wide">
+          <div className="volume-mute-buttons">
+            <button className={`button ${muted.all ? 'button-active' : ''}`} onClick={toggleMuteAll}>
+              {muted.all ? '🔈 Unmute Everything' : '🔇 Mute Everything'}
+            </button>
+            <button className={`button ${muted.channel0 ? 'button-active' : ''}`} onClick={toggleMuteChannel0}>
+              {muted.channel0 ? '🔈 Unmute Channel 0' : '🔇 Mute Channel 0'}
+            </button>
+          </div>
+          <SyntaxHighlighter
+            customStyle={{
+              borderRadius: '10px',
+              padding: '10px 20px'
+            }}
+            language="typescript"
+            style={vscDarkPlus}
+          >
+            {`setMuted(${!muted.all});
+setChannelMuted(0, ${!muted.channel0});
+// Volumes are kept: unmuting
+// restores the mix exactly`}
+          </SyntaxHighlighter>
+        </div>
+
+        <Divider hideOnMobile noMargin spanFullWidth />
+        <Divider hideOnDesktop noMargin />
+
+        {/* Stereo panning */}
+        <div className="volume-control-item volume-control-wide">
+          <div className="volume-mute-buttons">
+            {[
+              { label: '⬅️ Channel 1 Left', pan: -1 },
+              { label: '⏺️ Channel 1 Center', pan: 0 },
+              { label: 'Channel 1 Right ➡️', pan: 1 }
+            ].map(({ label, pan }) => (
+              <button className={`button ${pan1 === pan ? 'button-active' : ''}`} key={pan} onClick={() => panChannel1(pan)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <SyntaxHighlighter
+            customStyle={{
+              borderRadius: '10px',
+              padding: '10px 20px'
+            }}
+            language="typescript"
+            style={vscDarkPlus}
+          >
+            {`// -1 left, 0 center, 1 right
+setChannelPan(1, ${pan1});`}
           </SyntaxHighlighter>
         </div>
       </div>

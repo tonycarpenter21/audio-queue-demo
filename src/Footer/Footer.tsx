@@ -1,9 +1,11 @@
+import type { JSX } from 'react';
 import './Footer.css';
-import packageJson from '../../package.json';
+// The installed audioq (not the version range in package.json), so local builds show 3.x
+import audioqPackage from 'audioq/package.json';
 import DebugConsole from '../DebugConsole/DebugConsole';
 
 function Footer(): JSX.Element {
-  const packageVersion: string = packageJson.dependencies['audioq'];
+  const packageVersion: string = audioqPackage.version;
 
   return (
     <div className="footer-container">
@@ -12,6 +14,8 @@ function Footer(): JSX.Element {
         <a href="https://github.com/tonycarpenter21/audioq">NPM Package Github Repo</a>
         <a href="https://github.com/tonycarpenter21/audio-queue-demo">Demo Github Repo</a>
         <a href="https://tonycarpenter21.github.io/audio-queue-docs/">Documentation</a>
+        {/* Only in device-testing builds (npm run phone); see routes/AppRoutes.tsx */}
+        {process.env.REACT_APP_DEVICE_QA === 'true' && <a href={`${process.env.PUBLIC_URL}/diagnostics`}>Device Diagnostics</a>}
       </div>
       <div>
         This project is licensed under the <a href="https://github.com/tonycarpenter21/audioq/blob/main/LICENSE">MIT License</a>
