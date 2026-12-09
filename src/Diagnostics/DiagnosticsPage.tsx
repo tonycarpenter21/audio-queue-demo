@@ -2,6 +2,7 @@ import audioqPackage from 'audioq/package.json';
 import { type JSX, useState } from 'react';
 import { audioFilesVocalExamples, longTeleportation } from '../audio/audioFilesAndUtils';
 import { EXPERIMENTS, Experiment, ExperimentResult } from './experiments';
+import { FADE_START_EXPERIMENTS } from './fadeStartExperiments';
 import { PAUSE_EXPERIMENTS } from './pauseExperiments';
 import { postReport, SaveState, withDeviceInfo } from './report';
 import './DiagnosticsPage.css';
@@ -9,7 +10,7 @@ import './DiagnosticsPage.css';
 /** Short voice clips (1-2 s), like the Queue Management tab. */
 const CLIPS: readonly string[] = audioFilesVocalExamples.slice(0, 4);
 
-const ALL_EXPERIMENTS: readonly Experiment[] = [...EXPERIMENTS, ...PAUSE_EXPERIMENTS];
+const ALL_EXPERIMENTS: readonly Experiment[] = [...EXPERIMENTS, ...PAUSE_EXPERIMENTS, ...FADE_START_EXPERIMENTS];
 
 /** Answers for experiments that ask what was heard. */
 const HEARD: readonly string[] = ['Every word once', 'A word was skipped', 'A word repeated', 'Silence after the pause'];
@@ -71,7 +72,7 @@ function DiagnosticsPage(): JSX.Element {
               {result && experiment.askWhatYouHeard === true && (
                 <div className="diagnostics-heard">
                   What did you hear?
-                  {HEARD.map((answer) => (
+                  {(experiment.answers ?? HEARD).map((answer) => (
                     <button
                       className={`button ${result.heard === answer ? 'active' : ''}`}
                       key={answer}

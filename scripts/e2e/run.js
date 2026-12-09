@@ -298,6 +298,17 @@ const check = async (name, run) => {
     );
   });
 
+  await check('diagnostics: the first-fade runs finish and ask what was heard', async () => {
+    await page.goto(`${BASE}/diagnostics`);
+    for (const title of ['First fade: context created at the fade', 'First fade: context started in the tap', 'First fade: audioq']) {
+      const item = page.locator('.diagnostics-item', { hasText: title });
+      await item.getByRole('button', { name: 'Run' }).click();
+      await item.locator('.diagnostics-result').waitFor({ timeout: 15000 });
+      assert.match(await item.locator('.diagnostics-result').innerText(), /stood still for up to \d+ ms/);
+      await item.getByRole('button', { name: 'Smooth fade' }).waitFor();
+    }
+  });
+
   await check('progress trace: ?trace records the bars for 4 seconds and saves them', async () => {
     await page.goto(`${BASE}/?trace`);
     await click('Add Sound To End Of Queue (Channel 0)');

@@ -68,8 +68,9 @@ export interface ExperimentResult {
 }
 
 export interface Experiment {
-  /** Ask the tester what they heard once it has run. */
+  /** Ask the tester what they heard once it has run (with these answers, or the default ones). */
   askWhatYouHeard?: boolean;
+  answers?: readonly string[];
   description: string;
   id: string;
   /** Must start its first sound synchronously: it is called from the tap. */
