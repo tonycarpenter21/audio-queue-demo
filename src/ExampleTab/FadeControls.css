@@ -86,3 +86,15 @@
     width: 100%;
   }
 }
+
+.fade-controls-subtitle {
+  font-size: 1rem;
+  margin-top: var(--space-5);
+}
+
+.fade-controls-code {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}

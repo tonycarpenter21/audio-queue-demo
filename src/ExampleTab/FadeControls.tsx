@@ -1,6 +1,6 @@
-import type { JSX } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 import { FadeOption } from '../types';
-import { FadeType } from 'audioq';
+import { FadeType, getChannelWebAudio, setChannelWebAudio, type WebAudioMode } from 'audioq';
 import './FadeControls.css';
 
 interface FadeControlsProps {
@@ -37,7 +37,29 @@ const fadeOptions: FadeOptionConfig[] = [
   }
 ];
 
+/** Channel 0's Web Audio mode. On iOS, fades need Web Audio, and routing a playing sound stalls it. */
+const webAudioOptions: { description: string; label: string; value: WebAudioMode }[] = [
+  {
+    description: 'Routes a sound when it first fades; on iOS that fade starts with a brief gap. Lock screen keeps working.',
+    label: 'Auto',
+    value: 'auto'
+  },
+  {
+    description: 'Routes every sound from the start: smooth fades on iOS, but silent while the phone is locked.',
+    label: 'Force',
+    value: 'force'
+  }
+];
+
 export default function FadeControls({ onFadeOptionChange, selectedFadeOption }: FadeControlsProps): JSX.Element {
+  const [webAudioMode, setWebAudioMode] = useState<WebAudioMode>(() => getChannelWebAudio(0));
+  // Leaving the tab puts channel 0 back on the queue's setting.
+  useEffect(() => (): void => setChannelWebAudio(0), []);
+  const chooseWebAudio = (mode: WebAudioMode): void => {
+    setChannelWebAudio(0, mode);
+    setWebAudioMode(mode);
+  };
+
   return (
     <div className="fade-controls">
       <h3 className="fade-controls-title">🎵 Audio Fade Options</h3>
@@ -56,6 +78,20 @@ export default function FadeControls({ onFadeOptionChange, selectedFadeOption }:
           </button>
         ))}
       </div>
+      <h3 className="fade-controls-title fade-controls-subtitle">Web Audio for Channel 0 (matters on iOS)</h3>
+      <div className="fade-options-buttons">
+        {webAudioOptions.map((option) => (
+          <button
+            className={`fade-option-button ${webAudioMode === option.value ? 'active' : ''}`}
+            key={option.value}
+            onClick={() => chooseWebAudio(option.value)}
+          >
+            <div className="fade-option-label">{option.label}</div>
+            <div className="fade-option-description">{option.description}</div>
+          </button>
+        ))}
+      </div>
+      <pre className="fade-controls-code">{`setChannelWebAudio(0, '${webAudioMode}');`}</pre>
     </div>
   );
 }

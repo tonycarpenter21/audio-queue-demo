@@ -220,6 +220,16 @@ const check = async (name, run) => {
     assert.notEqual(await playbackState(), 'playing', 'still playing after the back button');
   });
 
+  await check('pause & resume: channel 0 Web Audio mode can be forced, and resets when leaving the tab', async () => {
+    await page.goto(`${BASE}/`);
+    await openTopTab('Pause & Resume');
+    await page.locator('.fade-option-button', { hasText: 'Force' }).click();
+    assert.match(await text('.fade-controls-code'), /setChannelWebAudio\(0, 'force'\)/);
+    await openTopTab('Queue Management');
+    await openTopTab('Pause & Resume');
+    assert.match(await text('.fade-controls-code'), /setChannelWebAudio\(0, 'auto'\)/);
+  });
+
   await check('diagnostics: an experiment runs and its report is saved', async () => {
     await page.goto(`${BASE}/diagnostics`);
     const item = page.locator('.diagnostics-item', { hasText: 'audioq queue (current library)' });
