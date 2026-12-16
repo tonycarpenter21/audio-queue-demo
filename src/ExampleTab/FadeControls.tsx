@@ -1,6 +1,8 @@
 import { type JSX, useEffect, useState } from 'react';
 import { FadeOption } from '../types';
 import { FadeType, getChannelWebAudio, setChannelWebAudio, type WebAudioMode } from 'audioq';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import './FadeControls.css';
 
 interface FadeControlsProps {
@@ -91,7 +93,11 @@ export default function FadeControls({ onFadeOptionChange, selectedFadeOption }:
           </button>
         ))}
       </div>
-      <pre className="fade-controls-code">{`setChannelWebAudio(0, '${webAudioMode}');`}</pre>
+      <div className="fade-controls-code">
+        <SyntaxHighlighter customStyle={{ borderRadius: '10px', padding: '10px 20px' }} language="typescript" style={vscDarkPlus}>
+          {`setChannelWebAudio(0, '${webAudioMode}');`}
+        </SyntaxHighlighter>
+      </div>
     </div>
   );
 }
