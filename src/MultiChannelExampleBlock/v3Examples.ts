@@ -149,7 +149,8 @@ setQueueConfig({
       buttonType: 'default',
       channel: 0,
       codeExample: `// Lock screen, notification and
-// media keys follow channel 0
+// media keys show channel 0; pause
+// and play act on every channel
 connectMediaSession({ channel: 0 });
 
 await queueAudio(track, 0, {

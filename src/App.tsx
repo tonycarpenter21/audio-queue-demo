@@ -322,7 +322,7 @@ function App(): JSX.Element {
     });
   }, [getVisualizer]);
 
-  // Show channel 0 on the lock screen and in media notifications, with working buttons
+  // Show channel 0 on the lock screen and in media notifications; pause and play act on every channel
   useEffect(() => connectMediaSession({ channel: 0, seekOffsetMs: 10000 }), []);
 
   // Opened with ?record (from the diagnostics page): record the session for device QA.

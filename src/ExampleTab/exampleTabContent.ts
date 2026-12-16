@@ -48,7 +48,7 @@ export const tabContentDescriptions: Record<ExampleTabs, TabContentDescription> 
   },
   [ExampleTabs.PLAYBACK]: {
     description: [
-      'Queue the playlist on Channel 0, then lock your phone or use your keyboard media keys: connectMediaSession() puts the title and artwork on the lock screen and makes its buttons control the channel.',
+      'Queue the playlist on Channel 0, then lock your phone or use your keyboard media keys: connectMediaSession() puts the title and artwork on the lock screen; its pause and play buttons pause and resume every channel, and its other buttons control Channel 0.',
       'Skip back and forward and change the speed (the pitch stays the same). The panel shows the position live.',
       'Play an announcement on Channel 1 and the music ducks under it. By default sound keeps playing when you switch apps; turn on "Hold All Sounds While Hidden" to pause instead.'
     ]

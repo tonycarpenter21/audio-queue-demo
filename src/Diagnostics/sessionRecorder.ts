@@ -6,7 +6,8 @@
  * `?record` (the diagnostics page links to it). A small panel at the bottom of the page sends the
  * recording, with a note of what you did and heard, to the computer running `npm run phone`.
  */
-import { getCurrentAudioInfo, setQueueConfig } from 'audioq';
+import { getAllChannelsInfo, setQueueConfig } from 'audioq';
+import type { AudioInfo } from 'audioq';
 import { postReport } from './report';
 
 /** One line of the recording. `t` is milliseconds since recording started. */
@@ -44,19 +45,21 @@ const record = (kind: RecordedEvent['kind'], text: string, data?: unknown): void
   });
 };
 
-/** A position line, written only when something changed (and once a minute regardless). */
+/** A position line for every channel with audio, written only when something changed (and once a minute regardless). */
 let lastPosition = '';
 let lastPositionAt = 0;
+const describeChannel = (info: AudioInfo, channel: number): string =>
+  `channel ${channel}: ${info.fileName} ${Math.round(info.currentTime)} ms ${info.isPaused ? 'paused' : info.isPlaying ? 'playing' : 'loading'}`;
 const samplePosition = (): void => {
-  const info = getCurrentAudioInfo(0);
+  const channels = getAllChannelsInfo().flatMap((info, channel) => (info ? [{ channel, info }] : []));
   const state = 'mediaSession' in navigator ? navigator.mediaSession.playbackState : 'n/a';
-  const text = info
-    ? `${info.fileName} ${Math.round(info.currentTime)} ms ${info.isPaused ? 'paused' : info.isPlaying ? 'playing' : 'loading'}; lock screen: ${state}`
-    : `nothing on channel 0; lock screen: ${state}`;
+  const described = channels.map(({ channel, info }) => describeChannel(info, channel)).join('; ');
+  const text = `${described === '' ? 'nothing playing' : described}; lock screen: ${state}`;
   const now = performance.now();
+  const anyPlaying = channels.some(({ info }) => info.isPlaying);
   // The position moves every second while playing, so compare without it.
-  const comparable = text.replace(/ \d+ ms /, ' ');
-  if (comparable === lastPosition && !(info?.isPlaying ?? false) && now - lastPositionAt < 60000) return;
+  const comparable = text.replace(/ \d+ ms /g, ' ');
+  if (comparable === lastPosition && !anyPlaying && now - lastPositionAt < 60000) return;
   lastPosition = comparable;
   lastPositionAt = now;
   record('position', text);
