@@ -25,10 +25,10 @@ const PAGE_EVENTS: readonly string[] = ['pagehide', 'pageshow', 'focus', 'blur',
 
 /**
  * Read once at startup (the app's redirects drop the query string), and only in device-testing
- * builds (npm run phone sets REACT_APP_DEVICE_QA).
+ * builds (npm run phone sets VITE_DEVICE_QA).
  */
 const requestedAtStartup: boolean =
-  process.env.REACT_APP_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('record');
+  import.meta.env.VITE_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('record');
 
 let started = false;
 let events: RecordedEvent[] = [];
@@ -96,7 +96,7 @@ const showPanel = (): void => {
   document.body.appendChild(panel);
   refresh();
   setInterval(() => {
-    if (document.activeElement !== note && status.textContent?.startsWith('●') === true) refresh();
+    if (document.activeElement !== note && status.textContent.startsWith('●')) refresh();
   }, 1000);
 };
 

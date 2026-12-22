@@ -43,14 +43,15 @@ function DebugConsole(): JSX.Element {
     const formatArgs = (...args: unknown[]): string => {
       return args
         .map((arg) => {
-          if (typeof arg === 'object') {
-            try {
-              return JSON.stringify(arg, null, 2);
-            } catch {
-              return Object.prototype.toString.call(arg);
-            }
+          if (typeof arg === 'function') return `[function ${arg.name}]`;
+          if (typeof arg !== 'object' || arg === null) {
+            return String(arg);
           }
-          return String(arg);
+          try {
+            return JSON.stringify(arg, null, 2);
+          } catch {
+            return Object.prototype.toString.call(arg);
+          }
         })
         .join(' ');
     };

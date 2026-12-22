@@ -28,7 +28,7 @@ const log = (...args: unknown[]): void => {
   console.log(...args);
 };
 
-const artwork: AudioMetadata['artwork'] = [{ sizes: '512x512', src: `${process.env.PUBLIC_URL}/artwork-512.png`, type: 'image/png' }];
+const artwork: AudioMetadata['artwork'] = [{ sizes: '512x512', src: `${import.meta.env.BASE_URL}artwork-512.png`, type: 'image/png' }];
 
 const PLAYLIST: { src: string; title: string }[] = [
   { src: backgroundMusic, title: 'Background Music' },

@@ -12,13 +12,15 @@ This visual demo can be found [here](https://tonycarpenter21.github.io/audio-que
 
 The docs can be found [here](https://tonycarpenter21.github.io/audio-queue-docs/).
 
-This demo app repo requires Node v20+.
+This demo app repo requires Node 20.19+ or 22.12+ (it is built with Vite).
 
 ## Available Scripts
 
 In the project directory, you can run:
 
 ### `npm start`
+
+Starts the Vite dev server at http://localhost:3000/audio-queue-demo/.
 
 ### `npm run lint`
 
@@ -39,7 +41,5 @@ your network for testing on a phone. `phone:local` first installs the `../audioq
 of the published package.
 
 ### `npm run deploy`
-
-When running it locally, open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
 To deploy this to GitHub pages, make sure you have the latest packages installed and run: `npm run deploy`

@@ -6,10 +6,10 @@ import { Example, ExampleTabs, ExampleTabRoutes, FadeOption } from '../types';
 
 /**
  * Device diagnostics are only in builds for testing on a phone (npm run phone sets
- * REACT_APP_DEVICE_QA). The comparison is written out here so the bundler drops the page from the
+ * VITE_DEVICE_QA). The comparison is written out here so the bundler drops the page from the
  * public build entirely.
  */
-const DiagnosticsPage = process.env.REACT_APP_DEVICE_QA === 'true' ? lazy(() => import('../Diagnostics/DiagnosticsPage')) : undefined;
+const DiagnosticsPage = import.meta.env.VITE_DEVICE_QA === 'true' ? lazy(() => import('../Diagnostics/DiagnosticsPage')) : undefined;
 
 interface AppRoutesProps {
   examples: Record<string, Example[]>;

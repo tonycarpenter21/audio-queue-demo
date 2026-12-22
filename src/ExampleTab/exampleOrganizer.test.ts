@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { createExamples } from '../MultiChannelExampleBlock/exampleData';
 import { createV3Examples } from '../MultiChannelExampleBlock/v3Examples';
 import { Example, ExampleEnabledWhen, ExampleTabs } from '../types';

@@ -19,7 +19,7 @@ export const withDeviceInfo = (body: object): object => ({
 /** Posts a report to the phone server. */
 export const postReport = async (body: object): Promise<SaveState> => {
   try {
-    const response = await fetch(`${process.env.PUBLIC_URL}/__qa`, {
+    const response = await fetch(`${import.meta.env.BASE_URL}__qa`, {
       body: JSON.stringify(withDeviceInfo(body), null, 2),
       headers: { 'Content-Type': 'application/json' },
       method: 'POST'

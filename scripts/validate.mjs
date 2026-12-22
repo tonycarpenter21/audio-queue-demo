@@ -54,6 +54,13 @@ const sourceFiles = (dir) =>
     return /\.(ts|tsx)$/.test(name) && !name.endsWith('.d.ts') ? [path] : [];
   });
 
+const jsFiles = (dir) =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return jsFiles(path);
+    return name.endsWith('.js') ? [path] : [];
+  });
+
 const checks = [
   [
     'audioq version',
@@ -118,7 +125,7 @@ const checks = [
   ['lint', () => run('npx', ['eslint', 'src', '--max-warnings', '0'])],
   ['stylelint', () => run('npx', ['stylelint', 'src/**/*.css'])],
   ['types', () => run('npx', ['tsc', '--noEmit', '-p', '.'])],
-  ['unit tests', () => run('npx', ['react-scripts', 'test', '--watchAll=false'], { CI: 'true' })],
+  ['unit tests', () => run('npx', ['vitest', 'run'])],
   [
     'unused code (knip)',
     () => {
@@ -133,13 +140,11 @@ const checks = [
     'public build',
     async () => {
       // What GitHub Pages serves: no device-testing tools (diagnostics, ?trace, ?record).
-      const result = await run('npx', ['react-scripts', 'build'], { BUILD_PATH: 'build-public', CI: 'true' });
+      const result = await run('npx', ['vite', 'build', '--outDir', 'build-public'], { VITE_DEVICE_QA: 'false' });
       if (!result.ok) return result;
       const dir = join(root, 'build-public');
-      const jsDir = join(dir, 'static', 'js');
-      const js = readdirSync(jsDir)
-        .filter((name) => name.endsWith('.js'))
-        .map((name) => readFileSync(join(jsDir, name), 'utf8'))
+      const js = jsFiles(dir)
+        .map((path) => readFileSync(path, 'utf8'))
         .join('\n');
       rmSync(dir, { force: true, recursive: true });
       const leaks = ['Device diagnostics', 'Device Diagnostics', 'session-recording', 'progress-trace'].filter((text) => js.includes(text));
@@ -149,7 +154,7 @@ const checks = [
     }
   ],
   // The build the end-to-end walkthrough tests: the device-testing build, a superset of the public one.
-  ['build', () => run('npx', ['react-scripts', 'build'], { CI: 'true', REACT_APP_DEVICE_QA: 'true' })],
+  ['build', () => run('npx', ['vite', 'build'], { VITE_DEVICE_QA: 'true' })],
   ...(skipE2e ? [] : [['end-to-end', () => run('node', ['scripts/e2e/run.js'])]])
 ];
 

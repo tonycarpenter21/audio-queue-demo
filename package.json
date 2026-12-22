@@ -4,29 +4,20 @@
   "homepage": "https://tonycarpenter21.github.io/audio-queue-demo",
   "private": true,
   "dependencies": {
-    "@testing-library/jest-dom": "^5.17.0",
-    "@types/jest": "^27.5.2",
-    "@types/node": "^16.18.108",
-    "@types/react": "^18.3.5",
-    "@types/react-dom": "^18.3.0",
     "audioq": "2.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.6.2",
-    "react-scripts": "5.0.1",
-    "react-syntax-highlighter": "^15.5.0",
-    "typescript": "^4.9.5",
-    "web-vitals": "^2.1.4"
+    "react-router-dom": "^7.18.8",
+    "react-syntax-highlighter": "^16.1.2"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject",
+    "start": "vite",
+    "build": "vite build",
+    "test": "vitest run",
     "lint": "eslint src --max-warnings 0",
     "lint:styles": "npx stylelint \"**/*.css\"",
     "format": "npx prettier . --write",
-    "prepare": "husky install",
+    "prepare": "husky",
     "predeploy": "npm run build",
     "deploy": "node deploy.js",
     "e2e": "node scripts/build-device-qa.js && node scripts/e2e/run.js",
@@ -37,43 +28,33 @@
     "phone": "node scripts/build-device-qa.js && node scripts/phone.js",
     "phone:local": "node scripts/use-local-audioq.js && npm run phone"
   },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
   "devDependencies": {
-    "@eslint/js": "^9.10.0",
+    "@eslint/js": "^9.39.5",
     "@stylistic/stylelint-plugin": "^3.0.1",
+    "@types/node": "^22.19.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
     "@types/react-syntax-highlighter": "^15.5.13",
+    "@vitejs/plugin-react": "^6.4.0",
     "cspell": "9.8.0",
-    "eslint": "^8.57.0",
+    "eslint": "^9.39.5",
     "eslint-plugin-perfectionist": "5.13.0",
     "eslint-plugin-react": "^7.35.2",
-    "eslint-plugin-react-hooks": "^4.6.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "gh-pages": "^6.1.1",
-    "globals": "^15.9.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.6",
     "knip": "6.50.0",
+    "lint-staged": "^17.7.1",
     "playwright": "1.63.0",
     "prettier": "^3.3.3",
     "stylelint": "^16.9.0",
     "stylelint-config-standard": "^36.0.1",
     "stylelint-order": "^6.0.4",
-    "typescript-eslint": "^8.5.0"
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.5.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "src/**/*.{js,jsx,ts,tsx}": "eslint --cache --fix",

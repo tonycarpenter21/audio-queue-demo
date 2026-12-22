@@ -7,7 +7,9 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import perfectionist from 'eslint-plugin-perfectionist';
 
 export default [
-  { ignores: ['eslint.config.mjs', 'build/**', 'dist/**', 'scripts/**', 'src/audio/*.mp3'] },
+  {
+    ignores: ['eslint.config.mjs', 'vite.config.mjs', 'build/**', 'build-public/**', 'dist/**', 'docs/**', 'scripts/**', 'src/audio/*.mp3']
+  },
   { languageOptions: { globals: globals.browser } },
   pluginJs.configs.recommended,
   // The strictest typescript-eslint presets, with type information.
@@ -45,10 +47,7 @@ export default [
       '@typescript-eslint/explicit-function-return-type': ['error', { allowExpressions: true }],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       // Truthiness checks only on booleans and objects: `if (count)` hides the 0 case.
-      '@typescript-eslint/strict-boolean-expressions': [
-        'error',
-        { allowNullableObject: true, allowNumber: false, allowString: false }
-      ],
+      '@typescript-eslint/strict-boolean-expressions': ['error', { allowNullableObject: true, allowNumber: false, allowString: false }],
       // Off on purpose (readability), as in the library: explicit types are house style,
       // `() => doThing()` shorthands are clearer than braces.
       '@typescript-eslint/no-inferrable-types': 'off',

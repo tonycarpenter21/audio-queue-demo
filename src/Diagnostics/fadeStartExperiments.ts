@@ -51,7 +51,7 @@ const longestStall = (samples: Sample[]): number => {
     .filter((sample) => sample.wallMs >= FADE_AT_MS - SAMPLE_EVERY_MS)
     .forEach((sample, index, list) => {
       const previous = list[index - 1];
-      if (previous && sample.currentTimeMs === previous.currentTimeMs) {
+      if (sample.currentTimeMs === previous?.currentTimeMs) {
         since ??= previous.wallMs;
         longest = Math.max(longest, sample.wallMs - since);
       } else {
@@ -103,7 +103,7 @@ const runElementFade = async (id: string, title: string, warm: boolean): Promise
       const timer = setInterval(() => {
         const progress = Math.min(1, (performance.now() - fadeStart) / FADE_MS);
         gain.gain.value = 1 - progress;
-        if (runningAfter < 0 && context?.state === 'running') runningAfter = now();
+        if (runningAfter < 0 && context.state === 'running') runningAfter = now();
         if (progress >= 1) {
           clearInterval(timer);
           resolve();

@@ -15,7 +15,7 @@ function Footer(): JSX.Element {
         <a href="https://github.com/tonycarpenter21/audio-queue-demo">Demo Github Repo</a>
         <a href="https://tonycarpenter21.github.io/audio-queue-docs/">Documentation</a>
         {/* Only in device-testing builds (npm run phone); see routes/AppRoutes.tsx */}
-        {process.env.REACT_APP_DEVICE_QA === 'true' && <a href={`${process.env.PUBLIC_URL}/diagnostics`}>Device Diagnostics</a>}
+        {import.meta.env.VITE_DEVICE_QA === 'true' && <a href={`${import.meta.env.BASE_URL}diagnostics`}>Device Diagnostics</a>}
       </div>
       <div>
         This project is licensed under the <a href="https://github.com/tonycarpenter21/audioq/blob/main/LICENSE">MIT License</a>

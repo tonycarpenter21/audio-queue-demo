@@ -82,8 +82,7 @@ function App(): JSX.Element {
   // Get current tab from route
   const getCurrentTabFromRoute = useCallback((): ExampleTabs => {
     const route: string = location.pathname;
-    const tabEntry = Object.entries(ExampleTabRoutes).find(([, path]) => path === route);
-    return tabEntry ? (tabEntry[0] as ExampleTabs) : ExampleTabs.QUEUE_MANAGEMENT;
+    return Object.values(ExampleTabs).find((tab) => ExampleTabRoutes[tab] === route) ?? ExampleTabs.QUEUE_MANAGEMENT;
   }, [location.pathname]);
 
   const currentExampleTab: ExampleTabs = getCurrentTabFromRoute();

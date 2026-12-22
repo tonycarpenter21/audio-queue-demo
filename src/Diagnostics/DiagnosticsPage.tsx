@@ -96,16 +96,17 @@ function DiagnosticsPage(): JSX.Element {
       </button>
       <h3>Progress bar trace</h3>
       <p>
-        Open the <a href={`${process.env.PUBLIC_URL}/queue-management?trace`}>queue page with tracing on</a> and tap{' '}
+        Open the <a href={`${import.meta.env.BASE_URL}queue-management?trace`}>queue page with tracing on</a> and tap{' '}
         <strong>Add Sound To End Of Queue (Channel 0)</strong>. For 4 seconds every frame is recorded (audioq’s position and each progress
         bar’s width), then saved to your computer; a note appears at the top of the page. Do it once or twice.
       </p>
       <h3>Session recording (lock screen, switching apps)</h3>
       <p>
-        Open the <a href={`${process.env.PUBLIC_URL}/playback-and-lock-screen?record`}>Playback &amp; Lock Screen page with recording on</a>
-        . A panel at the bottom records audioq’s event log (including each lock-screen button press, and any pause or play iOS makes by
-        itself), page events such as locking the phone or switching apps, and the position every second. Do one test, describe what you did
-        and heard in the panel, and tap <strong>Send recording</strong>. It saves to your computer and starts a fresh recording.
+        Open the{' '}
+        <a href={`${import.meta.env.BASE_URL}playback-and-lock-screen?record`}>Playback &amp; Lock Screen page with recording on</a>. A
+        panel at the bottom records audioq’s event log (including each lock-screen button press, and any pause or play iOS makes by itself),
+        page events such as locking the phone or switching apps, and the position every second. Do one test, describe what you did and heard
+        in the panel, and tap <strong>Send recording</strong>. It saves to your computer and starts a fresh recording.
       </p>
       <p className="diagnostics-meta">
         audioq {audioqPackage.version} · {navigator.userAgent}

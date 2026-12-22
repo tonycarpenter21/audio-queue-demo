@@ -31,10 +31,10 @@ let tracing = false;
 
 /**
  * Read once at startup (the app's redirects drop the query string), and only in device-testing
- * builds (npm run phone sets REACT_APP_DEVICE_QA).
+ * builds (npm run phone sets VITE_DEVICE_QA).
  */
 const requestedAtStartup: boolean =
-  process.env.REACT_APP_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('trace');
+  import.meta.env.VITE_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('trace');
 
 /** Whether the page was opened with `?trace`. */
 export const traceRequested = (): boolean => requestedAtStartup;
@@ -56,9 +56,12 @@ const announce = (message: string): void => {
   setTimeout(() => note.remove(), 6000);
 };
 
-/** Records frames for a few seconds from now, then sends them. Ignored while a trace is running. */
+/**
+ * Records frames for a few seconds from now, then sends them. Ignored while a trace is running, and
+ * unless the page was opened with `?trace` (which also lets the public build drop this code).
+ */
 export const traceProgressBars = (label: string): void => {
-  if (tracing) return;
+  if (!requestedAtStartup || tracing) return;
   tracing = true;
   const frames: TraceFrame[] = [];
   const start = performance.now();
