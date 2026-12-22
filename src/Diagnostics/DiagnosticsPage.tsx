@@ -4,6 +4,7 @@ import { audioFilesVocalExamples, longTeleportation } from '../audio/audioFilesA
 import { EXPERIMENTS, Experiment, ExperimentResult } from './experiments';
 import { FADE_START_EXPERIMENTS } from './fadeStartExperiments';
 import { HANDOFF_EXPERIMENTS } from './handoffExperiments';
+import LockScreenTest from './LockScreenTest';
 import { PAUSE_EXPERIMENTS } from './pauseExperiments';
 import { postReport, SaveState, withDeviceInfo } from './report';
 import './DiagnosticsPage.css';
@@ -94,6 +95,7 @@ function DiagnosticsPage(): JSX.Element {
       <button className="button" disabled={results.length === 0} onClick={download}>
         Download report
       </button>
+      <LockScreenTest />
       <h3>Progress bar trace</h3>
       <p>
         Open the <a href={`${import.meta.env.BASE_URL}queue-management?trace`}>queue page with tracing on</a> and tap{' '}

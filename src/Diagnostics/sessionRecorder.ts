@@ -2,9 +2,10 @@
 /**
  * Records a whole testing session for device QA: audioq's debug log (events, lock-screen button
  * presses, and pauses or plays the OS made by itself), page lifecycle events (locking the phone,
- * switching apps), and channel 0's position every second. Turned on by opening any demo page with
- * `?record` (the diagnostics page links to it). A small panel at the bottom of the page sends the
- * recording, with a note of what you did and heard, to the computer running `npm run phone`.
+ * switching apps), and every channel's position and what the lock screen was told every second.
+ * Turned on by opening any demo page with `?record` (the diagnostics page links to it), or by a
+ * diagnostics test that needs it. A small panel at the bottom of the page sends the recording, with
+ * a note of what you did and heard, to the computer running `npm run phone`.
  */
 import { getAllChannelsInfo, setQueueConfig } from 'audioq';
 import type { AudioInfo } from 'audioq';
@@ -13,7 +14,7 @@ import { postReport } from './report';
 /** One line of the recording. `t` is milliseconds since recording started. */
 interface RecordedEvent {
   data?: unknown;
-  kind: 'audioq' | 'page' | 'position';
+  kind: 'audioq' | 'page' | 'position' | 'test';
   t: number;
   text: string;
   time: string;
@@ -52,7 +53,9 @@ const describeChannel = (info: AudioInfo, channel: number): string =>
   `channel ${channel}: ${info.fileName} ${Math.round(info.currentTime)} ms ${info.isPaused ? 'paused' : info.isPlaying ? 'playing' : 'loading'}`;
 const samplePosition = (): void => {
   const channels = getAllChannelsInfo().flatMap((info, channel) => (info ? [{ channel, info }] : []));
-  const state = 'mediaSession' in navigator ? navigator.mediaSession.playbackState : 'n/a';
+  const session = 'mediaSession' in navigator ? navigator.mediaSession : undefined;
+  const title = session?.metadata?.title;
+  const state = session ? `${session.playbackState}${title === undefined ? ', no title' : `, "${title}"`}` : 'n/a';
   const described = channels.map(({ channel, info }) => describeChannel(info, channel)).join('; ');
   const text = `${described === '' ? 'nothing playing' : described}; lock screen: ${state}`;
   const now = performance.now();
@@ -100,12 +103,20 @@ const showPanel = (): void => {
   }, 1000);
 };
 
+/** Adds a line to the recording, e.g. which step of a test was started. */
+export const recordTestStep = (text: string): void => {
+  if (started) record('test', text);
+};
+
 /** Whether the page was opened with `?record`. */
 export const recordingRequested = (): boolean => requestedAtStartup;
 
-/** Starts recording if the page was opened with `?record`. Safe to call more than once. */
-export const startSessionRecording = (): void => {
-  if (!requestedAtStartup || started) return;
+/**
+ * Starts recording if the page was opened with `?record`, or always when `always` is true (a
+ * diagnostics test that needs a recording). Safe to call more than once.
+ */
+export const startSessionRecording = (always: boolean = false): void => {
+  if (import.meta.env.VITE_DEVICE_QA !== 'true' || (!requestedAtStartup && !always) || started) return;
   started = true;
   // audioq's debug log goes to the recording, and on to the on-page debug console as before.
   setQueueConfig({

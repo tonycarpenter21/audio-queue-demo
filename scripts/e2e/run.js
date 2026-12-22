@@ -336,6 +336,19 @@ const check = async (name, run) => {
     );
   });
 
+  // Last on purpose: the test turns on the session recording for the rest of the page's life.
+  await check('diagnostics: the lock-screen test plays both channels and records', async () => {
+    await page.goto(`${BASE}/diagnostics`);
+    const section = page.locator('.lock-screen-test');
+    await section.getByRole('button', { exact: true, name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Send recording' }).waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Beeps (channel 0, 40 s)', null, { timeout: 10000 });
+    const playing = await page.evaluate(() => navigator.mediaSession.playbackState);
+    assert.equal(playing, 'playing');
+    await section.getByRole('button', { name: 'Stop' }).click();
+    await page.waitForFunction(() => navigator.mediaSession.playbackState === 'none', null, { timeout: 5000 });
+  });
+
   await check('no page errors', async () => assert.deepEqual(errors, []));
 
   await browser.close();
