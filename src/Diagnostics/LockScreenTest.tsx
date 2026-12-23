@@ -58,8 +58,8 @@ function LockScreenTest(): JSX.Element {
           Tap <strong>Start</strong>. You hear beeps and music.
         </li>
         <li>
-          Lock the phone straight away. On the lock screen, press <strong>pause</strong>: both should stop. Wait a few seconds, then press{' '}
-          <strong>play</strong>: both should continue.
+          Lock the phone straight away. On the lock screen, press <strong>pause</strong>: both should stop. Count to three, then press{' '}
+          <strong>play</strong>: both should continue. (Waiting longer is a separate test, below.)
         </li>
         <li>
           Stay on the lock screen and let the beeps run out (higher beeps, then no more). The music keeps playing. Look at the lock screen:
@@ -71,6 +71,11 @@ function LockScreenTest(): JSX.Element {
           <strong>Send recording</strong>.
         </li>
       </ol>
+      <p>
+        <strong>Separate test, a long pause:</strong> tap <strong>Start again</strong>, lock, press <strong>pause</strong>, and wait 30
+        seconds before pressing <strong>play</strong>. Note whether both continue, whether the lock screen switches to another app, and what
+        you hear when you unlock. Send that recording on its own.
+      </p>
     </section>
   );
 }
