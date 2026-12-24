@@ -5,7 +5,9 @@
   border: 1px solid rgb(96 165 250 / 45%);
   border-bottom: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  bottom: 0;
+
+  /* Above the session recording's panel while a recording runs */
+  bottom: var(--recording-panel-height, 0);
   box-shadow: 0 -8px 28px rgb(0 0 0 / 55%);
   display: flex;
   flex-direction: column;

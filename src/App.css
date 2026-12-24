@@ -11,6 +11,9 @@
   font-size: 1rem;
   min-height: 100vh;
   overflow-x: hidden;
+
+  /* Room for the session recording's panel (device-testing builds, ?record) */
+  padding-bottom: var(--recording-panel-height, 0);
   position: relative;
   text-align: center;
   width: 100%;

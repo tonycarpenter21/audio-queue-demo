@@ -97,6 +97,11 @@ const showPanel = (): void => {
   });
   panel.append(status, note, send);
   document.body.appendChild(panel);
+  // The page keeps this much room at its end, and the phone layout's dock stays above the panel
+  const reserveRoom = (): void =>
+    document.documentElement.style.setProperty('--recording-panel-height', `${String(panel.offsetHeight + 16)}px`);
+  new ResizeObserver(reserveRoom).observe(panel);
+  reserveRoom();
   refresh();
   setInterval(() => {
     if (document.activeElement !== note && status.textContent.startsWith('●')) refresh();

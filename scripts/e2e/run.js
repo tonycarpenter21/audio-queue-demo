@@ -436,6 +436,16 @@ const check = async (name, run) => {
     assert.match(await phoneText('.dock-strip[data-channel="0"]'), /Nothing queued/, 'changing tabs stops the audio');
   });
 
+  await check('phone: while recording, the dock sits above the recording panel', async () => {
+    await phone.goto(`${BASE}/queue-management?record`);
+    await phone.getByRole('button', { name: 'Send recording' }).waitFor({ timeout: 5000 });
+    await phone.waitForTimeout(300);
+    const dock = await phone.locator('.live-dock').boundingBox();
+    const panel = await phone.getByRole('button', { name: 'Send recording' }).locator('..').boundingBox();
+    assert.ok(dock.y + dock.height <= panel.y, `the dock ends at ${dock.y + dock.height}, the panel starts at ${panel.y}`);
+    assert.ok(dock.y > 844 / 2, 'the dock is still in the lower half of the screen');
+  });
+
   await phone.close();
 
   // Last on purpose: the test turns on the session recording for the rest of the page's life.
