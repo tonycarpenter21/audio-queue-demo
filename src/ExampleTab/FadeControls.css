@@ -76,17 +76,6 @@
   color: var(--text-secondary);
 }
 
-/* Mobile responsiveness for fade controls */
-@media (width <= 800px) {
-  .fade-options-buttons {
-    flex-direction: column;
-  }
-
-  .fade-option-button {
-    width: 100%;
-  }
-}
-
 .fade-controls-subtitle {
   font-size: 1rem;
   margin-top: var(--space-5);
@@ -94,4 +83,58 @@
 
 .fade-controls-code {
   margin-top: var(--space-3);
+}
+
+/* The selected option's description, under the row of options on phones */
+.fade-option-selected-description {
+  display: none;
+}
+
+/* Phones: each group is one row of options, with the selected one explained below it */
+@media (width <= 800px), (height <= 500px) {
+  .fade-controls {
+    margin-bottom: 0;
+    padding: var(--space-3);
+  }
+
+  .fade-controls-title {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    margin-bottom: var(--space-2);
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .fade-controls-description,
+  .fade-option-description {
+    display: none;
+  }
+
+  .fade-options-buttons {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+
+  .fade-option-button {
+    align-items: center;
+    flex: 1;
+    font-size: 0.8125rem;
+    justify-content: center;
+    min-height: 40px;
+    min-width: 0;
+    padding: 0 var(--space-1);
+  }
+
+  .fade-option-selected-description {
+    color: var(--text-secondary);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    margin: 6px 0 0;
+    text-align: left;
+  }
+
+  .fade-controls-subtitle {
+    margin-top: var(--space-3);
+  }
 }

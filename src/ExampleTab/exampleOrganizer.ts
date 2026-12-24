@@ -15,6 +15,11 @@ export function organizeExamplesByChannel(examples: Example[]): OrganizedExample
   };
 }
 
+/** A button's text without its "(Channel 0)" ending, for layouts whose column already names the channel. */
+export function shortButtonText(buttonText: string): string {
+  return buttonText.replace(/\s*\(Channel \d\)$/, '');
+}
+
 /** The state an example's enabled check reads: for one channel, or summed over every channel. */
 export interface ChannelActivity {
   /** Audio is queued. */

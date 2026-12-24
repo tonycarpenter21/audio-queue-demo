@@ -336,6 +336,108 @@ const check = async (name, run) => {
     );
   });
 
+  // The phone layout, in a page of its own: a slim header with every tab in a strip, both channels
+  // side by side, and the dock at the bottom of the screen with the queues and the live panel.
+  const phone = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
+  phone.on('pageerror', (error) => errors.push(`phone: ${error.message}`));
+  const tap = async (name) => {
+    const button = phone.getByRole('button', { exact: false, name }).first();
+    // Under the dock a button cannot be pressed: bring it to the middle of the screen first
+    await button.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await button.click();
+  };
+  const phoneTab = async (label) => {
+    await phone.locator('.phone-tab', { hasText: label }).click();
+    await phone.waitForTimeout(300);
+  };
+  const phoneText = async (selector) => (await phone.locator(selector).first().innerText()).replace(/\s+/g, ' ');
+  await phone.goto(`${BASE}/`);
+
+  await check('phone: every tab is in the strip, and no tab is wider than the screen', async () => {
+    assert.equal(await phone.locator('.header-container').count(), 0, 'the wide header is not shown');
+    const tabs = phone.locator('.phone-tab');
+    assert.equal(await tabs.count(), 12);
+    for (let index = 0; index < 12; index++) {
+      const label = await tabs.nth(index).getAttribute('aria-label');
+      await tabs.nth(index).click();
+      await phone.waitForTimeout(300);
+      assert.equal(await phone.locator('.phone-tab.active').getAttribute('aria-label'), label);
+      assert.equal(await phone.title(), `${label === 'Add Priority Sound' ? 'Priority Sounds' : label} - AudioQ Demo`);
+      const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.equal(overflow, 0, `${label} scrolls sideways`);
+      const header = await phone.locator('.phone-header').boundingBox();
+      assert.ok(header.y === 0 && header.height < 110, `${label}: the header is a slim bar at the top`);
+    }
+  });
+
+  await check('phone: channels sit side by side, and the dock shows what plays and the code that ran', async () => {
+    await phoneTab('Queue');
+    const [channel0, channel1] = await Promise.all([0, 1].map((index) => phone.locator('.channel-section').nth(index).boundingBox()));
+    assert.equal(channel0.y, channel1.y, 'the channels share a row');
+    assert.ok(channel1.x > channel0.x + channel0.width - 1, 'channel 1 is to the right of channel 0');
+    const add = phone.getByRole('button', { name: 'Add Sound To End Of Queue (Channel 1)' });
+    assert.equal(await add.innerText(), 'Add Sound To End Of Queue', 'the column names the channel, not the button');
+    assert.match(await phoneText('.live-dock-call'), /Tap a button/);
+    await tap('Add Sound To End Of Queue (Channel 1)');
+    await phone.waitForTimeout(600);
+    assert.match(await phoneText('.dock-strip[data-channel="1"]'), /CH 1 \S+\.mp3 playing · 0:0\d \/ 0:\d\d/);
+    assert.match(await phoneText('.dock-strip[data-channel="0"]'), /Nothing queued idle/);
+    assert.match(await phoneText('.live-dock-call'), /queueAudio\(audioFile, 1\)/);
+    const dock = await phone.locator('.live-dock').boundingBox();
+    assert.ok(Math.abs(dock.y + dock.height - 844) <= 1, 'the dock sits at the bottom of the screen');
+    assert.ok(dock.height < 844 * 0.35, 'the closed dock leaves most of the screen to the buttons');
+  });
+
+  await check('phone: the Code switch puts a code block under every button', async () => {
+    const codeBlocks = phone.locator('.channel-control-item pre');
+    assert.equal(await codeBlocks.first().isVisible(), false);
+    await tap('Code: off');
+    assert.equal(await codeBlocks.first().isVisible(), true);
+    assert.equal(await phone.locator('.live-dock-call').count(), 0, 'the dock no longer repeats the code');
+    const [channel0, channel1] = await Promise.all([0, 1].map((index) => phone.locator('.channel-section').nth(index).boundingBox()));
+    assert.ok(channel1.y > channel0.y, 'with code blocks the channels stack');
+    await tap('Code: on');
+    assert.equal(await codeBlocks.first().isVisible(), false);
+  });
+
+  await check('phone: the dock lists a queue, and reorders it on the queue manipulation tab', async () => {
+    await phoneTab('Reorder');
+    for (let i = 0; i < 3; i++) await tap('Add Sound To Queue (Channel 0)');
+    await tap('Toggle Pause (Channel 0)');
+    await phone.waitForTimeout(300);
+    const waiting = async () => phone.locator('.dock-strip[data-channel="0"] .dock-queue-title').allInnerTexts();
+    const before = await waiting();
+    assert.equal(before.length, 2, 'two sounds wait behind the one that plays');
+    await phone
+      .locator('.dock-strip[data-channel="0"] .dock-queue-item')
+      .first()
+      .getByRole('button', { name: /^Move .* down/ })
+      .click();
+    await phone.waitForTimeout(300);
+    assert.deepEqual(await waiting(), [before[1], before[0]]);
+    await phone.locator('.dock-strip[data-channel="0"] .dock-queue-remove').first().click();
+    await phone.waitForTimeout(300);
+    assert.deepEqual(await waiting(), [before[0]]);
+    assert.match(await phoneText('.dock-strip[data-channel="0"]'), /paused/);
+  });
+
+  await check('phone: a tab with a live panel shows it in the dock', async () => {
+    await phoneTab('Captions');
+    assert.equal(await phone.locator('.example-side-panel').count(), 0, 'no side panel on phones');
+    assert.match(await phoneText('.live-dock .v3-panel'), /Captions from onAudioCue/);
+    await phoneTab('Playlist');
+    assert.equal(await phone.locator('.live-dock .v3-panel').isVisible(), false, 'the playlist panel opens on request');
+    await tap('Queue A Playlist (Channel 0)');
+    await phone.waitForTimeout(800);
+    assert.match(await phoneText('.dock-strip[data-channel="0"]'), /CH 0 Background Music \+3 playing/);
+    await tap('Show panel');
+    assert.match(await phoneText('.live-dock .v3-panel'), /Up next \(shuffle changes this order\)/);
+    await phoneTab('Queue');
+    assert.match(await phoneText('.dock-strip[data-channel="0"]'), /Nothing queued/, 'changing tabs stops the audio');
+  });
+
+  await phone.close();
+
   // Last on purpose: the test turns on the session recording for the rest of the page's life.
   await check('diagnostics: the lock-screen test plays both channels and records', async () => {
     await page.goto(`${BASE}/diagnostics`);

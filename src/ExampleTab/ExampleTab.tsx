@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import { ExampleTabProps, ExampleTabs, Example } from '../types';
 import './ExampleTab.css';
 import './ChannelGroupedLayout.css';
+import './PhoneLayout.css';
 import GlobalControls from '../GlobalControls/GlobalControls';
 import TabDescription from './TabDescription';
 import ChannelsLayout from './ChannelsLayout';
@@ -10,6 +11,8 @@ import { organizeExamplesByChannel } from './exampleOrganizer';
 import { useQueueManipulation } from '../hooks/useQueueManipulation';
 import { getTabSpecificComponents } from './tabComponentConfig';
 import { useAudioQueue } from '../context/AudioQueueContext';
+import { useIsPhone } from '../hooks/useIsPhone';
+import { usePhoneUi } from '../LiveDock/phoneUi';
 
 function ExampleTab(props: ExampleTabProps): JSX.Element {
   const { currentExampleTab, examples, onFadeOptionChange, visualizerRefs } = props;
@@ -35,6 +38,14 @@ function ExampleTab(props: ExampleTabProps): JSX.Element {
   const enableReordering = currentExampleTab === ExampleTabs.ADVANCED_QUEUE_MANIPULATION;
   const showAudioInfo = currentExampleTab === ExampleTabs.AUDIO_INFO;
 
+  // Phones: a compact grid of buttons, with the queues and the live panel in the dock (LiveDock)
+  const isPhone: boolean = useIsPhone();
+  const { showCode } = usePhoneUi();
+  const channelCount: number = [channel0, channel1].filter((channelExamples) => channelExamples.length > 0).length;
+  const phoneClasses: string = isPhone
+    ? ` phone-layout ${showCode ? 'code-on' : 'code-off'} ${channelCount > 1 ? 'two-channels' : 'one-channel'}`
+    : '';
+
   const controls: JSX.Element = (
     <div className="channel-grouped-layout">
       {global.length > 0 && <GlobalControls examples={global} pauseState={pauseState} queueState={queueState} />}
@@ -55,12 +66,12 @@ function ExampleTab(props: ExampleTabProps): JSX.Element {
   );
 
   return (
-    <div className="description-and-channel-example-container">
+    <div className={`description-and-channel-example-container${phoneClasses}`}>
       <TabDescription descriptions={currentContent.description} />
 
       {above}
 
-      {beside === undefined ? (
+      {beside === undefined || isPhone ? (
         controls
       ) : (
         <div className="example-with-panel">

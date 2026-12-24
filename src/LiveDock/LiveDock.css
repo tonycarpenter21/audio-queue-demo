@@ -1,0 +1,263 @@
+/* The live view on phones: stays at the bottom of the screen while the page scrolls */
+.live-dock {
+  backdrop-filter: blur(18px);
+  background: rgb(13 18 32 / 94%);
+  border: 1px solid rgb(96 165 250 / 45%);
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  bottom: 0;
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 55%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: auto calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+  position: sticky;
+  text-align: left;
+  z-index: 15;
+}
+
+.live-dock-bar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.live-dock-toggle,
+.live-dock-code-toggle {
+  background: transparent;
+  border: 1px solid rgb(148 163 184 / 35%);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.live-dock-chevron {
+  margin-right: 6px;
+}
+
+.live-dock-code-toggle.on {
+  background: var(--primary-600);
+  border-color: var(--primary-400);
+  color: white;
+}
+
+/* The code the last button ran */
+.live-dock-call {
+  background: rgb(0 0 0 / 45%);
+  border-radius: var(--radius-md);
+  max-height: 3.6rem;
+  overflow: auto;
+  padding: 6px 10px;
+}
+
+.live-dock-call pre {
+  overflow: visible !important;
+}
+
+.live-dock-call code {
+  font-size: 0.75rem !important;
+  line-height: 1.35 !important;
+}
+
+.live-dock-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.live-dock-panel {
+  max-height: 28vh;
+  overflow-y: auto;
+}
+
+.live-dock-panel .v3-panel {
+  backdrop-filter: none;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.live-dock-panel .v3-panel-title,
+.live-dock-panel .v3-panel-subtitle {
+  font-size: 0.75rem;
+}
+
+.live-dock-panel .v3-now-playing,
+.live-dock-panel .v3-caption {
+  font-size: 0.9375rem;
+}
+
+.live-dock-panel .v3-caption {
+  min-height: 52px;
+  padding: 6px 10px;
+}
+
+.live-dock-panel .v3-history {
+  font-size: 0.8125rem;
+}
+
+/* The three spectrums side by side */
+.live-dock-panel .v3-spectrums {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.live-dock-panel .v3-spectrum {
+  gap: 1px;
+  height: 40px;
+}
+
+.live-dock-strips {
+  display: grid;
+  gap: var(--space-2);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.dock-strip {
+  background: rgb(42 56 79 / 75%);
+  border: 1px solid rgb(148 163 184 / 25%);
+  border-radius: var(--radius-md);
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.dock-strip-playing {
+  border-color: rgb(52 211 153 / 70%);
+}
+
+.dock-strip-paused {
+  border-color: rgb(251 191 36 / 70%);
+}
+
+.dock-strip-now {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.dock-strip-channel {
+  background: rgb(96 165 250 / 22%);
+  border-radius: 4px;
+  color: var(--primary-200);
+  flex: 0 0 auto;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+}
+
+.dock-strip-title {
+  color: var(--text-primary);
+  flex: 1;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-strip-idle .dock-strip-title {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dock-strip-count {
+  background: var(--primary-600);
+  border-radius: 999px;
+  color: white;
+  flex: 0 0 auto;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 1px 7px;
+}
+
+.dock-strip-progress {
+  background: rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  height: 4px;
+  margin: 6px 0 4px;
+  overflow: hidden;
+}
+
+.dock-strip-progress-fill {
+  background: var(--success-400);
+  height: 100%;
+}
+
+.dock-strip-paused .dock-strip-progress-fill {
+  background: var(--warning-400);
+}
+
+.dock-strip-meta {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+}
+
+.dock-queue {
+  border-top: 1px solid rgb(148 163 184 / 20%);
+  list-style: none;
+  margin: 6px 0 0;
+  max-height: 22vh;
+  overflow-y: auto;
+  padding: 4px 0 0;
+}
+
+.dock-queue-item {
+  align-items: center;
+  color: var(--text-secondary);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 4px;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.dock-queue-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-queue-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+}
+
+.dock-queue-buttons button {
+  background: rgb(168 82 255);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: white;
+  cursor: pointer;
+  font-size: 0.625rem;
+  height: 26px;
+  padding: 0;
+  width: 26px;
+}
+
+.dock-queue-buttons button:disabled {
+  opacity: 0.35;
+}
+
+.dock-queue-buttons .dock-queue-remove {
+  background: rgb(220 38 38);
+}
+
+/* A phone on its side: the closed dock keeps to the queues, to leave room for the buttons */
+@media (height <= 500px) {
+  .live-dock:not(.open) .live-dock-call {
+    display: none;
+  }
+}

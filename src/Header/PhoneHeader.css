@@ -1,0 +1,87 @@
+/* The header on phones: a slim bar and a strip of tabs, in view while the page scrolls */
+.phone-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+  padding-top: env(safe-area-inset-top);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.phone-header-bar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+
+.phone-header-title {
+  color: white;
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.phone-header-links {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.phone-header-links a {
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 999px;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+
+.phone-tabs {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  scrollbar-width: none;
+}
+
+.phone-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-tab {
+  align-items: center;
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  color: white;
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 auto;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.phone-tab.active {
+  background: white;
+  border-color: white;
+  color: #5b54c9;
+}
+
+/* A phone on its side: the header scrolls away with the page */
+@media (height <= 500px) {
+  .phone-header {
+    position: static;
+  }
+}

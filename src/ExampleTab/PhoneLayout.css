@@ -1,0 +1,228 @@
+/*
+ * The phone layout (ExampleTab adds .phone-layout at the phone breakpoint): a compact grid of
+ * buttons, both channels side by side, with the queues and the live panel in the dock
+ * (LiveDock). The "Code" switch in the dock (.code-on) brings back a code block under each button.
+ */
+
+/* Only the phone layout folds the description */
+.description-toggle {
+  display: none;
+}
+
+.phone-layout {
+  gap: var(--space-3);
+}
+
+.phone-layout .description-container {
+  text-align: left;
+}
+
+.phone-layout .description-container p {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.phone-layout .description-container p + p {
+  margin-top: var(--space-2);
+}
+
+.phone-layout .description-container:not(.expanded) p:first-child {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.phone-layout .description-container:not(.expanded) p:not(:first-child) {
+  display: none;
+}
+
+.phone-layout .description-toggle {
+  background: none;
+  border: 0;
+  color: var(--primary-400);
+  cursor: pointer;
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-height: 28px;
+  padding: 0;
+}
+
+/* Cards: flat and tight */
+.phone-layout .channel-grouped-layout {
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.phone-layout .content-container {
+  backdrop-filter: none;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  margin-bottom: 0;
+  padding: var(--space-3);
+}
+
+.phone-layout .section-title {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  margin-bottom: var(--space-2);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+/* Channels side by side; one column again while the code blocks show */
+.phone-layout .channels-container {
+  align-items: stretch;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.phone-layout.two-channels.code-off .channels-container {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.phone-layout .channel-section {
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+}
+
+.phone-layout .channel-controls {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 0;
+}
+
+/* A tab with one channel uses the width for two columns of buttons */
+.phone-layout.one-channel.code-off .channel-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.phone-layout .channel-control-item,
+.phone-layout .global-control-item {
+  align-items: stretch;
+  margin: 0;
+}
+
+.phone-layout .button,
+.phone-layout .global-control-item .button {
+  box-shadow: none;
+  flex: 1;
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+  line-height: 1.25;
+  margin: 0;
+  max-width: none;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 10px;
+  width: 100%;
+}
+
+.phone-layout .divider {
+  display: none;
+}
+
+/* The dock shows each queue */
+.phone-layout .channel-visualizer {
+  display: none;
+}
+
+.phone-layout .global-controls-container {
+  align-items: stretch;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  overflow: visible;
+}
+
+/* Code blocks: off by default (the dock shows the code of the button just pressed) */
+.phone-layout.code-off pre {
+  display: none !important;
+}
+
+.phone-layout.code-on .global-controls-container {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.phone-layout.code-on .channel-control-item pre,
+.phone-layout.code-on .global-control-item pre {
+  font-size: 0.75rem !important;
+  margin: 6px 0 var(--space-2) !important;
+  padding: 8px 10px !important;
+  width: 100% !important;
+}
+
+/* Volume sliders: two to a row, without the room their code took */
+.phone-layout .volume-controls-section {
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  margin-bottom: 0;
+  padding: var(--space-3);
+}
+
+.phone-layout .volume-controls-grid {
+  gap: var(--space-2);
+}
+
+.phone-layout.code-off .volume-controls-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.phone-layout .volume-control-item {
+  padding: var(--space-2) var(--space-3);
+}
+
+.phone-layout .volume-slider-container {
+  margin-bottom: 0;
+}
+
+.phone-layout .volume-label {
+  font-size: 0.75rem;
+}
+
+.phone-layout.code-off .volume-icon-container {
+  display: none;
+}
+
+.phone-layout .volume-mute-buttons {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  width: 100%;
+}
+
+.phone-layout.code-on .volume-control-item pre {
+  margin-top: var(--space-2) !important;
+}
+
+/* The audio info card in a half-width column */
+.phone-layout .channel-audio-info {
+  margin-top: var(--space-2);
+}
+
+.phone-layout .channel-audio-info .current-audio {
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.phone-layout .channel-audio-info .info-label {
+  min-width: 52px;
+}
+
+.phone-layout .channel-audio-info .status-badge,
+.phone-layout .channel-audio-info .time-display {
+  white-space: nowrap;
+}
+
+.phone-layout .channel-audio-info .file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

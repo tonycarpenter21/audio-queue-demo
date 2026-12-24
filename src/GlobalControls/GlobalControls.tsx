@@ -4,6 +4,7 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Example } from '../types';
 import { anyChannelActivity, channelActivity, isExampleEnabled } from '../ExampleTab/exampleOrganizer';
 import Divider, { DividerOrientation } from '../Divider/Divider';
+import { recordCall } from '../LiveDock/phoneUi';
 import './GlobalControls.css';
 import React from 'react';
 
@@ -33,7 +34,10 @@ function GlobalControls({ examples, pauseState, queueState }: GlobalControlsProp
                 <button
                   className={`button ${isDisabled ? 'disabled' : ''}`}
                   disabled={isDisabled}
-                  onClick={() => void example.buttonFunction()}
+                  onClick={() => {
+                    recordCall(example.buttonText, example.codeExample);
+                    void example.buttonFunction();
+                  }}
                 >
                   {example.buttonText}
                 </button>

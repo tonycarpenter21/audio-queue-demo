@@ -1,32 +1,19 @@
 import { type JSX, useState } from 'react';
 import './Header.css';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { ExampleTabs } from '../types';
+import PhoneHeader from './PhoneHeader';
+import { moreTabs, primaryTabs } from './tabs';
 
 interface HeaderProps {
   currentExampleTab: ExampleTabs;
   onTabChange: (tab: ExampleTabs) => void;
 }
 
-interface AdvancedFeatureOption {
-  icon: string;
-  label: string;
-  tab: ExampleTabs;
-}
-
 function Header({ currentExampleTab, onTabChange }: HeaderProps): JSX.Element {
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
 
-  const advancedFeatureOptions: AdvancedFeatureOption[] = [
-    { icon: '🎧', label: ExampleTabs.PLAYLIST, tab: ExampleTabs.PLAYLIST },
-    { icon: '🔒', label: ExampleTabs.PLAYBACK, tab: ExampleTabs.PLAYBACK },
-    { icon: '📈', label: ExampleTabs.VISUALIZER, tab: ExampleTabs.VISUALIZER },
-    { icon: '💬', label: ExampleTabs.SPRITES_CAPTIONS, tab: ExampleTabs.SPRITES_CAPTIONS },
-    { icon: '🔔', label: ExampleTabs.NOTIFICATIONS, tab: ExampleTabs.NOTIFICATIONS },
-    { icon: '🎛️', label: ExampleTabs.ADVANCED_QUEUE_MANIPULATION, tab: ExampleTabs.ADVANCED_QUEUE_MANIPULATION },
-    { icon: '🦆', label: ExampleTabs.AUDIO_DUCKING, tab: ExampleTabs.AUDIO_DUCKING },
-    { icon: '📊', label: ExampleTabs.AUDIO_INFO, tab: ExampleTabs.AUDIO_INFO },
-    { icon: '🔝', label: 'Add Priority Sound', tab: ExampleTabs.PRIORITY_SOUNDS }
-  ];
+  const isPhone: boolean = useIsPhone();
 
   const handleTabClick = (tab: ExampleTabs): void => {
     if (tab === ExampleTabs.OTHER_FEATURES) {
@@ -43,8 +30,10 @@ function Header({ currentExampleTab, onTabChange }: HeaderProps): JSX.Element {
   };
 
   const isAdvancedFeatureActive = (): boolean => {
-    return advancedFeatureOptions.some((option) => option.tab === currentExampleTab);
+    return moreTabs.some((option) => option.tab === currentExampleTab);
   };
+
+  if (isPhone) return <PhoneHeader currentExampleTab={currentExampleTab} onTabChange={onTabChange} />;
 
   return (
     <div className="header-container">
@@ -56,27 +45,12 @@ function Header({ currentExampleTab, onTabChange }: HeaderProps): JSX.Element {
         </p>
 
         <div className="feature-highlights">
-          <button
-            className={`feature ${currentExampleTab === ExampleTabs.QUEUE_MANAGEMENT ? 'active' : ''}`}
-            onClick={() => handleTabClick(ExampleTabs.QUEUE_MANAGEMENT)}
-          >
-            <span className="feature-icon">🎵</span>
-            <span className="feature-text">{ExampleTabs.QUEUE_MANAGEMENT}</span>
-          </button>
-          <button
-            className={`feature ${currentExampleTab === ExampleTabs.PAUSE_RESUME ? 'active' : ''}`}
-            onClick={() => handleTabClick(ExampleTabs.PAUSE_RESUME)}
-          >
-            <span className="feature-icon">⏯️</span>
-            <span className="feature-text">{ExampleTabs.PAUSE_RESUME}</span>
-          </button>
-          <button
-            className={`feature ${currentExampleTab === ExampleTabs.VOLUME_LOOPING ? 'active' : ''}`}
-            onClick={() => handleTabClick(ExampleTabs.VOLUME_LOOPING)}
-          >
-            <span className="feature-icon">🔊</span>
-            <span className="feature-text">{ExampleTabs.VOLUME_LOOPING}</span>
-          </button>
+          {primaryTabs.map(({ icon, label, tab }) => (
+            <button className={`feature ${currentExampleTab === tab ? 'active' : ''}`} key={tab} onClick={() => handleTabClick(tab)}>
+              <span className="feature-icon">{icon}</span>
+              <span className="feature-text">{label}</span>
+            </button>
+          ))}
           <div className="advanced-features-container">
             <button
               className={`feature ${isAdvancedFeatureActive() ? 'active' : ''}`}
@@ -92,7 +66,7 @@ function Header({ currentExampleTab, onTabChange }: HeaderProps): JSX.Element {
               <>
                 <div className="dropdown-backdrop" onClick={() => setIsDropdownOpen(false)} />
                 <div className="dropdown-menu">
-                  {advancedFeatureOptions.map((option) => (
+                  {moreTabs.map((option) => (
                     <button
                       className={`dropdown-item ${currentExampleTab === option.tab ? 'active' : ''}`}
                       key={option.tab}

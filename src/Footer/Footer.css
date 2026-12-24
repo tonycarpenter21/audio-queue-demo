@@ -62,10 +62,22 @@
   width: 100%;
 }
 
-@media (width <= 600px) {
+/* Phones: the links wrap onto two short rows */
+@media (width <= 800px), (height <= 500px) {
+  .footer-container {
+    font-size: 0.8125rem;
+    margin-top: var(--space-5);
+    padding: var(--space-3) 0;
+  }
+
   .footer-link-container {
-    flex-direction: column;
-    gap: var(--space-3);
-    text-align: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0 0 var(--space-3);
+  }
+
+  .footer-version,
+  .footer-debug-console-wrapper {
+    margin-top: var(--space-3);
   }
 }

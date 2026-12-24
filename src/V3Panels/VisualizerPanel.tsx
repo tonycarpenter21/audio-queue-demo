@@ -38,11 +38,11 @@ function VisualizerPanel(): JSX.Element {
     <div className="v3-panel content-container">
       <div className="v3-panel-title">📈 getChannelAnalyzer()</div>
       {analyzers ? (
-        <>
+        <div className="v3-spectrums">
           <SpectrumBars analyzer={analyzers.channel0} label="Channel 0" />
           <SpectrumBars analyzer={analyzers.channel1} label="Channel 1" />
           <SpectrumBars analyzer={analyzers.mix} label="Both channels" />
-        </>
+        </div>
       ) : (
         <div className="v3-meta">Web Audio is not available in this browser.</div>
       )}

@@ -4,7 +4,9 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import AudioQueueVisualizer, { AudioQueueVisualizerHandle } from '../AudioQueueVisualizer/AudioQueueVisualizer';
 import ChannelAudioInfo from '../ChannelAudioInfo/ChannelAudioInfo';
 import { Example } from '../types';
-import { channelActivity, isExampleEnabled } from '../ExampleTab/exampleOrganizer';
+import { channelActivity, isExampleEnabled, shortButtonText } from '../ExampleTab/exampleOrganizer';
+import { useIsPhone } from '../hooks/useIsPhone';
+import { recordCall } from '../LiveDock/phoneUi';
 import Divider from '../Divider/Divider';
 import './ChannelSection.css';
 
@@ -35,6 +37,9 @@ function ChannelSection({
   showAudioInfo = false,
   visualizerRef
 }: ChannelSectionProps): JSX.Element {
+  // On phones the column names the channel, so the buttons do not repeat it
+  const isPhone: boolean = useIsPhone();
+
   return (
     <div className="channel-section content-container channel-container">
       <h3 className="section-title section-title-primary">Channel {channelNumber}</h3>
@@ -48,11 +53,15 @@ function ChannelSection({
           return (
             <div className="channel-control-item" key={example.buttonText}>
               <button
+                aria-label={example.buttonText}
                 className={`button ${isDisabled ? 'disabled' : ''}`}
                 disabled={isDisabled}
-                onClick={() => void example.buttonFunction()}
+                onClick={() => {
+                  recordCall(example.buttonText, example.codeExample);
+                  void example.buttonFunction();
+                }}
               >
-                {example.buttonText}
+                {isPhone ? shortButtonText(example.buttonText) : example.buttonText}
               </button>
 
               <SyntaxHighlighter

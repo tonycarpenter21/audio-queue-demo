@@ -55,6 +55,10 @@ import { useAudioQueue } from './context/AudioQueueContext';
 import { useAudioQueueActions } from './hooks/useAudioQueueActions';
 import { usePlaylistSettings } from './hooks/usePlaylistSettings';
 import { createV3Examples } from './MultiChannelExampleBlock/v3Examples';
+import { getTabSpecificComponents } from './ExampleTab/tabComponentConfig';
+import { useIsPhone } from './hooks/useIsPhone';
+import LiveDock from './LiveDock/LiveDock';
+import { clearLastCall } from './LiveDock/phoneUi';
 
 function App(): JSX.Element {
   const visualizerRef0 = useRef<AudioQueueVisualizerHandle>(null);
@@ -120,6 +124,7 @@ function App(): JSX.Element {
     // Reset global volume and the settings the playlist tab changes
     void setGlobalVolume(1);
     resetPlaylistSettings();
+    clearLastCall();
   }, [visualizerRefs, resetAllStates, resetPlaylistSettings]);
 
   // Custom fade option change handler that clears queues on pause/resume tab
@@ -395,6 +400,20 @@ function App(): JSX.Element {
     )
   };
 
+  // Phones: the queues and the tab's live panel sit in a dock at the bottom of the screen
+  const isPhone: boolean = useIsPhone();
+  const isExampleRoute: boolean = Object.values(ExampleTabRoutes).includes(location.pathname);
+  // The dock starts open where its content is the point of the tab, and small
+  const DOCK_OPEN_TABS: ExampleTabs[] = [
+    ExampleTabs.ADVANCED_QUEUE_MANIPULATION,
+    ExampleTabs.NOTIFICATIONS,
+    ExampleTabs.SPRITES_CAPTIONS,
+    ExampleTabs.VISUALIZER
+  ];
+  const dockChannels: number[] = [0, 1].filter((channel) =>
+    (examples[currentExampleTab] ?? []).some((example) => example.channel === channel)
+  );
+
   return (
     <div className="app">
       <BackgroundVisualizer />
@@ -406,6 +425,15 @@ function App(): JSX.Element {
           visualizerRefs={visualizerRefs}
         />
         <Footer />
+        {isPhone && isExampleRoute && (
+          <LiveDock
+            channels={dockChannels}
+            enableReordering={currentExampleTab === ExampleTabs.ADVANCED_QUEUE_MANIPULATION}
+            key={currentExampleTab}
+            panel={getTabSpecificComponents(currentExampleTab).beside}
+            startOpen={DOCK_OPEN_TABS.includes(currentExampleTab)}
+          />
+        )}
       </div>
     </div>
   );

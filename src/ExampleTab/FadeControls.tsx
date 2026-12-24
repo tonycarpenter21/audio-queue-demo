@@ -80,6 +80,7 @@ export default function FadeControls({ onFadeOptionChange, selectedFadeOption }:
           </button>
         ))}
       </div>
+      <p className="fade-option-selected-description">{fadeOptions.find((option) => option.value === selectedFadeOption)?.description}</p>
       <h3 className="fade-controls-title fade-controls-subtitle">Web Audio for Channel 0 (matters on iOS)</h3>
       <div className="fade-options-buttons">
         {webAudioOptions.map((option) => (
@@ -93,6 +94,7 @@ export default function FadeControls({ onFadeOptionChange, selectedFadeOption }:
           </button>
         ))}
       </div>
+      <p className="fade-option-selected-description">{webAudioOptions.find((option) => option.value === webAudioMode)?.description}</p>
       <div className="fade-controls-code">
         <SyntaxHighlighter customStyle={{ borderRadius: '10px', padding: '10px 20px' }} language="typescript" style={vscDarkPlus}>
           {`setChannelWebAudio(0, '${webAudioMode}');`}

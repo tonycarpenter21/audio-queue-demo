@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createExamples } from '../MultiChannelExampleBlock/exampleData';
 import { createV3Examples } from '../MultiChannelExampleBlock/v3Examples';
 import { Example, ExampleEnabledWhen, ExampleTabs } from '../types';
-import { anyChannelActivity, channelActivity, isExampleEnabled, organizeExamplesByChannel } from './exampleOrganizer';
+import { anyChannelActivity, channelActivity, isExampleEnabled, organizeExamplesByChannel, shortButtonText } from './exampleOrganizer';
 
 const noop = (): void => undefined;
 const asyncNoop = (): Promise<void> => Promise.resolve();
@@ -106,5 +106,24 @@ describe('isExampleEnabled', () => {
     expect(isExampleEnabled(example('playing'), activity)).toBe(false);
     expect(isExampleEnabled(example('hasAudio'), activity)).toBe(true);
     expect(isExampleEnabled(example('idle'), anyChannelActivity([empty, empty]))).toBe(true);
+  });
+});
+
+describe('shortButtonText', () => {
+  test('drops the channel a button ends with', () => {
+    expect(shortButtonText('Add Sound To End Of Queue (Channel 1)')).toBe('Add Sound To End Of Queue');
+    expect(shortButtonText('Repeat: off (Channel 0)')).toBe('Repeat: off');
+  });
+
+  test('keeps a channel named anywhere else, and text without one', () => {
+    expect(shortButtonText('Pause Channel 0')).toBe('Pause Channel 0');
+    expect(shortButtonText('Stop All Sounds In All Channels')).toBe('Stop All Sounds In All Channels');
+  });
+
+  test('every channel button still names what it does', () => {
+    Object.values(allExamples())
+      .flat()
+      .filter((example) => example.channel !== 'global')
+      .forEach((example) => expect(shortButtonText(example.buttonText).length).toBeGreaterThan(3));
   });
 });
