@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { type JSX, lazy, MutableRefObject, Suspense } from 'react';
+import { type JSX, lazy, RefObject, Suspense } from 'react';
 import { AudioQueueVisualizerHandle } from '../AudioQueueVisualizer/AudioQueueVisualizer';
 import ExampleTab from '../ExampleTab';
 import { Example, ExampleTabs, ExampleTabRoutes, FadeOption } from '../types';
@@ -14,7 +14,7 @@ const DiagnosticsPage = import.meta.env.VITE_DEVICE_QA === 'true' ? lazy(() => i
 interface AppRoutesProps {
   examples: Record<string, Example[]>;
   onFadeOptionChange: (option: FadeOption) => void;
-  visualizerRefs: MutableRefObject<AudioQueueVisualizerHandle | null>[];
+  visualizerRefs: RefObject<AudioQueueVisualizerHandle | null>[];
 }
 
 function AppRoutes({ examples, onFadeOptionChange, visualizerRefs }: AppRoutesProps): JSX.Element {

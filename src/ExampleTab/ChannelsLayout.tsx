@@ -1,4 +1,4 @@
-import { type JSX, MutableRefObject } from 'react';
+import { type JSX, RefObject } from 'react';
 import { AudioQueueVisualizerHandle } from '../AudioQueueVisualizer/AudioQueueVisualizer';
 import ChannelSection from '../ChannelSection/ChannelSection';
 import { Example } from '../types';
@@ -9,7 +9,7 @@ interface ChannelsLayoutProps {
   queueState: Record<number, boolean>;
   queueLengths: Record<number, number>;
   pauseState: Record<number, boolean>;
-  visualizerRefs: MutableRefObject<AudioQueueVisualizerHandle | null>[];
+  visualizerRefs: RefObject<AudioQueueVisualizerHandle | null>[];
   enableReordering: boolean;
   showAudioInfo: boolean;
   onMoveUp: (fromIndex: number, channelNumber: number) => Promise<void>;

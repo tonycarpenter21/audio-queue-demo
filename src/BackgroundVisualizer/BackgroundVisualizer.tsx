@@ -45,7 +45,7 @@ interface Spike {
 
 const BackgroundVisualizer: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
   const spikesRef = useRef<Spike[]>([]);
   const timeRef = useRef<number>(0);
   const lastFrameTimeRef = useRef<number>(0);

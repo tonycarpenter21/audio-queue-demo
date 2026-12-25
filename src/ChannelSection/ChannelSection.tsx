@@ -1,4 +1,4 @@
-import { type JSX, MutableRefObject } from 'react';
+import { type JSX, RefObject } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import AudioQueueVisualizer, { AudioQueueVisualizerHandle } from '../AudioQueueVisualizer/AudioQueueVisualizer';
@@ -17,7 +17,7 @@ interface ChannelSectionProps {
   isChannelQueueEmpty: boolean;
   pauseState: boolean;
   showAudioInfo?: boolean;
-  visualizerRef: MutableRefObject<AudioQueueVisualizerHandle | null>;
+  visualizerRef: RefObject<AudioQueueVisualizerHandle | null>;
   enableReordering?: boolean;
   onMoveUp?: (fromIndex: number, channelNumber: number) => void;
   onMoveDown?: (fromIndex: number, channelNumber: number) => void;

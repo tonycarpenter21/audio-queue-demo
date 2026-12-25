@@ -1,5 +1,5 @@
 import { FadeType } from 'audioq';
-import { MutableRefObject } from 'react';
+import { RefObject } from 'react';
 import { AudioQueueVisualizerHandle } from './AudioQueueVisualizer/AudioQueueVisualizer';
 
 export enum ExampleTabs {
@@ -63,6 +63,6 @@ export interface Example {
 export interface ExampleTabProps {
   currentExampleTab: ExampleTabs;
   examples: Record<string, Example[]>;
-  visualizerRefs: MutableRefObject<AudioQueueVisualizerHandle | null>[];
+  visualizerRefs: RefObject<AudioQueueVisualizerHandle | null>[];
   onFadeOptionChange?: (option: FadeOption) => void;
 }
