@@ -12,7 +12,7 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit -p . && vite build",
     "test": "vitest run",
     "lint": "eslint src --max-warnings 0",
     "lint:styles": "npx stylelint \"**/*.css\"",
@@ -20,7 +20,7 @@
     "prepare": "husky",
     "predeploy": "npm run build",
     "deploy": "node deploy.js",
-    "e2e": "node scripts/build-device-qa.js && node scripts/e2e/run.js",
+    "e2e": "npm run build -- --outDir build-public && node scripts/build-device-qa.js && node scripts/e2e/run.js",
     "typecheck": "tsc --noEmit -p .",
     "validate": "node scripts/validate.mjs",
     "spell": "cspell --no-progress \"**\" \".github/**\"",

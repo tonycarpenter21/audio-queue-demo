@@ -1,16 +1,21 @@
-/** Static server for the demo build with HTTP Range support (like GitHub Pages) and SPA fallback. */
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
+/**
+ * Static server for the demo build, used by `npm run phone` and the end-to-end walkthrough. It
+ * answers HTTP Range requests like GitHub Pages (seeking and sprites need them), serves only files
+ * inside the build folder, and saves the reports the device-testing pages send.
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 const base = '/audio-queue-demo';
 const types = {
+  '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
-  '.css': 'text/css',
+  '.json': 'application/json',
   '.mp3': 'audio/mpeg',
   '.png': 'image/png',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain'
 };
 const REPORT_LIMIT_BYTES = 5 * 1024 * 1024;
 const defaultReportDir = path.join(__dirname, '..', '..', 'qa-reports');
@@ -41,38 +46,112 @@ const saveReport = (req, res, reportDir) => {
   });
 };
 
+/** Answers with a short text instead of a file. */
+const answer = (res, status, text, headers = {}) => {
+  res.writeHead(status, { 'Content-Type': 'text/plain', ...headers });
+  res.end(text);
+};
+
+/** The file an address names inside `root`, or undefined when the address leads out of it (`..`). */
+const fileInside = (root, relative) => {
+  const file = path.resolve(root, `.${relative}`);
+  return file === root || file.startsWith(root + path.sep) ? file : undefined;
+};
+
+const isFile = (file) => file !== undefined && fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+
 /**
- * Serves the build at /audio-queue-demo/, with Range support; POST /audio-queue-demo/__qa saves a
- * diagnostics report into `reportDir` (qa-reports/ in the demo by default).
+ * What to send for an address under /audio-queue-demo: `{ file, status }`, or undefined for a plain 404.
+ * - `missing: 'app'` (the default): an address that names no file gets the app (index.html), so
+ *   its router shows the page; a missing file with an extension (a sound, a script) is a 404.
+ * - `missing: '404-page'`: like GitHub Pages, every address without a file is a 404 with 404.html,
+ *   which redirects to the app.
  */
-const startServer = (root, port, reportDir = defaultReportDir) =>
+const pick = (root, relative, missing) => {
+  const file = fileInside(root, relative);
+  if (isFile(file)) return { file, status: 200 };
+  const index = path.join(root, 'index.html');
+  if (missing === '404-page') {
+    if (file !== undefined && isFile(path.join(file, 'index.html'))) return { file: path.join(file, 'index.html'), status: 200 };
+    return { file: path.join(root, '404.html'), status: 404 };
+  }
+  return file !== undefined && path.extname(relative) === '' && isFile(index) ? { file: index, status: 200 } : undefined;
+};
+
+/**
+ * The bytes a Range header asks for: `{ start, end }`, 'unsatisfiable' when it starts past the end
+ * of the file, or undefined without a header or for one this server does not understand (HTTP
+ * allows answering those with the whole file).
+ */
+const parseRange = (header, size) => {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!match || (match[1] === '' && match[2] === '')) return undefined;
+  if (match[1] === '') {
+    // bytes=-N: the last N bytes
+    const length = Number(match[2]);
+    return length === 0 || size === 0 ? 'unsatisfiable' : { end: size - 1, start: Math.max(0, size - length) };
+  }
+  const start = Number(match[1]);
+  if (start >= size) return 'unsatisfiable';
+  const end = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
+  return end < start ? undefined : { end, start };
+};
+
+/** Sends a file, or the part of it the Range header asks for. */
+const sendFile = (req, res, file, status) => {
+  const size = fs.statSync(file).size;
+  const headers = { 'Accept-Ranges': 'bytes', 'Content-Type': types[path.extname(file)] || 'application/octet-stream' };
+  const range = status === 200 ? parseRange(req.headers.range, size) : undefined;
+  if (range === 'unsatisfiable') return answer(res, 416, 'Range not satisfiable', { 'Content-Range': `bytes */${size}` });
+  if (range) {
+    res.writeHead(206, {
+      ...headers,
+      'Content-Length': range.end - range.start + 1,
+      'Content-Range': `bytes ${range.start}-${range.end}/${size}`
+    });
+  } else {
+    res.writeHead(status, { ...headers, 'Content-Length': size });
+  }
+  if (req.method === 'HEAD') return res.end();
+  return fs
+    .createReadStream(file, range)
+    .on('error', () => res.destroy())
+    .pipe(res);
+};
+
+const handle = (req, res, root, { missing, reportDir }) => {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(req.url.split('?')[0]);
+  } catch {
+    return answer(res, 400, 'Bad request');
+  }
+  if (pathname.includes('\0')) return answer(res, 400, 'Bad request');
+  if (pathname !== base && !pathname.startsWith(`${base}/`)) return answer(res, 404, 'Not found');
+  if (req.method === 'POST' && pathname === `${base}/__qa`) return saveReport(req, res, reportDir);
+  const found = pick(root, pathname.slice(base.length), missing);
+  return found && isFile(found.file) ? sendFile(req, res, found.file, found.status) : answer(res, 404, 'Not found');
+};
+
+/**
+ * Serves the build in `root` at /audio-queue-demo/; POST /audio-queue-demo/__qa saves a
+ * diagnostics report. Options:
+ * - `host`: the interface to listen on (every interface when left out, which a phone needs).
+ * - `missing`: what an address without a file gets, 'app' (the default) or '404-page' (see `pick`).
+ * - `reportDir`: where reports are saved (qa-reports/ in the demo by default).
+ * A request that cannot be answered never stops the server.
+ */
+const startServer = (root, port, { host, missing = 'app', reportDir = defaultReportDir } = {}) =>
   http
     .createServer((req, res) => {
-      if (req.method === 'POST' && req.url.split('?')[0] === `${base}/__qa`) return saveReport(req, res, reportDir);
-      let p = decodeURIComponent(req.url.split('?')[0]);
-      if (!p.startsWith(base)) {
-        res.writeHead(404);
-        return res.end();
+      try {
+        handle(req, res, path.resolve(root), { missing, reportDir });
+      } catch (error) {
+        console.error(`Could not answer ${req.method} ${req.url}: ${error.message}`);
+        if (res.headersSent) res.destroy();
+        else answer(res, 500, 'Server error');
       }
-      let file = path.join(root, p.slice(base.length));
-      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(root, 'index.html');
-      const size = fs.statSync(file).size;
-      const type = types[path.extname(file)] || 'application/octet-stream';
-      const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      if (m) {
-        const start = m[1] ? +m[1] : 0;
-        const end = m[2] ? +m[2] : size - 1;
-        res.writeHead(206, {
-          'Accept-Ranges': 'bytes',
-          'Content-Length': end - start + 1,
-          'Content-Range': `bytes ${start}-${end}/${size}`,
-          'Content-Type': type
-        });
-        return fs.createReadStream(file, { start, end }).pipe(res);
-      }
-      res.writeHead(200, { 'Accept-Ranges': 'bytes', 'Content-Length': size, 'Content-Type': type });
-      fs.createReadStream(file).pipe(res);
     })
-    .listen(port);
+    .listen(port, host);
 
 module.exports = { startServer };

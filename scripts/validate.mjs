@@ -4,23 +4,20 @@
  *
  * Checks, in order: the installed audioq version, compiler strictness, lint strictness,
  * formatting, spelling (US English), lint (zero warnings), stylelint, types, unit tests, unused
- * code (knip, a warning only), the public build (no device-testing tools), the device-testing build and the Chromium
- * end-to-end walkthrough.
+ * code (knip, a warning only), the public build (what `npm run deploy` would publish, which must
+ * have no device-testing tools), the device-testing build and the Chromium end-to-end walkthrough
+ * of both builds.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import deviceTestingCode from './device-testing-code.js';
+import { root, runShell, runTool } from './tools.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { findDeviceTestingCode } = deviceTestingCode;
 const skipE2e = process.argv.includes('--skip-e2e');
 const readJson = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
-
-const run = (command, args, env = {}) => {
-  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
-  return { ok: result.status === 0, output };
-};
+const PUBLIC_BUILD = join(root, 'build-public');
 
 const tail = (text, lines = 25) => text.trim().split('\n').slice(-lines).join('\n');
 
@@ -46,20 +43,6 @@ const ALLOWED_OFF = {
   '@typescript-eslint/no-inferrable-types': 'house style: explicit types',
   '@typescript-eslint/non-nullable-type-assertion-style': 'conflicts with no-non-null-assertion'
 };
-
-const sourceFiles = (dir) =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !name.endsWith('.d.ts') ? [path] : [];
-  });
-
-const jsFiles = (dir) =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return jsFiles(path);
-    return name.endsWith('.js') ? [path] : [];
-  });
 
 const checks = [
   [
@@ -119,55 +102,81 @@ const checks = [
         : { ok: false, output: problems.map((rule) => `${rule} is not "error"`).join('\n') };
     }
   ],
-  ['formatting', () => run('npx', ['prettier', '--check', 'src', 'scripts'])],
+  ['formatting', () => runTool('prettier', ['--check', 'src', 'scripts', 'deploy.js'])],
   // US English; project terms go in cspell.json "words", British spellings are in "flagWords"
-  ['spelling', () => run('npx', ['cspell', '--no-progress', '--no-summary', '**', '.github/**'])],
-  ['lint', () => run('npx', ['eslint', 'src', '--max-warnings', '0'])],
-  ['stylelint', () => run('npx', ['stylelint', 'src/**/*.css'])],
-  ['types', () => run('npx', ['tsc', '--noEmit', '-p', '.'])],
-  ['unit tests', () => run('npx', ['vitest', 'run'])],
+  ['spelling', () => runTool('cspell', ['--no-progress', '--no-summary', '**', '.github/**'])],
+  ['lint', () => runTool('eslint', ['src', '--max-warnings', '0'])],
+  ['stylelint', () => runTool('stylelint', ['src/**/*.css'])],
+  ['types', () => runTool('tsc', ['--noEmit', '-p', '.'])],
+  ['unit tests', () => runTool('vitest', ['run'])],
   [
     'unused code (knip)',
     () => {
       // A warning, not a failure: work in progress is often unused for a while. Aim for zero.
-      const result = run('npx', ['knip', '--no-progress']);
-      return result.ok
-        ? { ok: true, summary: 'no unused files, exports or dependencies' }
-        : { ok: true, output: result.output, summary: 'warning: knip found unused code (npm run knip)', warn: true };
+      const result = runTool('knip', ['--no-progress']);
+      if (result.ok) return { ok: true, summary: 'no unused files, exports or dependencies' };
+      if (!result.started) return result;
+      return { ok: true, output: result.output, summary: 'warning: knip found unused code (npm run knip)', warn: true };
     }
   ],
   [
     'public build',
-    async () => {
-      // What GitHub Pages serves: no device-testing tools (diagnostics, ?trace, ?record).
-      const result = await run('npx', ['vite', 'build', '--outDir', 'build-public'], { VITE_DEVICE_QA: 'false' });
+    () => {
+      // The command `npm run deploy` builds with, in this shell's environment and with the same
+      // .env files, so this is the build it would publish. It stays for the walkthrough.
+      rmSync(PUBLIC_BUILD, { force: true, recursive: true });
+      const result = runShell('npm run build -- --outDir build-public');
       if (!result.ok) return result;
-      const dir = join(root, 'build-public');
-      const js = jsFiles(dir)
-        .map((path) => readFileSync(path, 'utf8'))
-        .join('\n');
-      rmSync(dir, { force: true, recursive: true });
-      const leaks = ['Device diagnostics', 'Device Diagnostics', 'session-recording', 'progress-trace'].filter((text) => js.includes(text));
-      return leaks.length === 0
+      const found = findDeviceTestingCode(PUBLIC_BUILD);
+      return found.length === 0
         ? { ok: true, summary: 'no device-testing tools' }
-        : { ok: false, output: `The public build contains: ${leaks.join(', ')}` };
+        : {
+            ok: false,
+            output:
+              `npm run deploy would publish the device-testing tools: ${found.join(', ')}.\n` +
+              'VITE_DEVICE_QA is "true" in this shell or in .env.local. Remove it there (PowerShell: ' +
+              'Remove-Item Env:VITE_DEVICE_QA); for npm start, set it in .env.development.local, which builds do not read.'
+          };
     }
   ],
-  // The build the end-to-end walkthrough tests: the device-testing build, a superset of the public one.
-  ['build', () => run('npx', ['vite', 'build'], { VITE_DEVICE_QA: 'true' })],
-  ...(skipE2e ? [] : [['end-to-end', () => run('node', ['scripts/e2e/run.js'])]])
+  [
+    // The device-testing build: the public one plus /diagnostics, ?trace and ?record.
+    'build',
+    () => {
+      const result = runTool('vite', ['build'], { VITE_DEVICE_QA: 'true' });
+      if (!result.ok) return result;
+      // The same search that guards the public build and the deploy must recognize this one.
+      return findDeviceTestingCode(join(root, 'build')).length > 0
+        ? { ok: true, summary: 'with device-testing tools' }
+        : { ok: false, output: 'The device-testing build was not recognized as one: update scripts/device-testing-code.js.' };
+    }
+  ],
+  ...(skipE2e
+    ? []
+    : [
+        [
+          'end-to-end',
+          () => {
+            const result = spawnSync(process.execPath, ['scripts/e2e/run.js'], { cwd: root, encoding: 'utf8' });
+            const output = `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? `Could not start: ${result.error.message}` : ''}`;
+            return { ok: result.status === 0, output };
+          }
+        ]
+      ])
 ];
 
+const BUILDS = ['public build', 'build'];
 let failed = 0;
 let buildFailed = false;
 for (const [name, check] of checks) {
   if (name === 'end-to-end' && buildFailed) {
-    console.log(`- ${name.padEnd(20)}         skipped: the build failed`);
+    failed++;
+    console.log(`✖ ${name.padEnd(20)}         not run: a build failed`);
     continue;
   }
   const started = Date.now();
   const result = await check();
-  if (name === 'build' && !result.ok) buildFailed = true;
+  if (BUILDS.includes(name) && !result.ok) buildFailed = true;
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const mark = result.ok ? (result.warn === true ? '⚠' : '✔') : '✖';
   console.log(`${mark} ${name.padEnd(20)} ${seconds.padStart(5)}s  ${result.summary ?? ''}`);
@@ -175,5 +184,6 @@ for (const [name, check] of checks) {
   // Failures and warnings both show their output; only failures fail the run.
   if (!result.ok || result.warn === true) console.log(tail(result.output ?? '').replace(/^/gm, '      '));
 }
+rmSync(PUBLIC_BUILD, { force: true, recursive: true });
 console.log(failed === 0 ? `\nPASSED: ${checks.length} checks` : `\nFAILED: ${failed} of ${checks.length} checks`);
 process.exit(failed === 0 ? 0 : 1);

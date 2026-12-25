@@ -13,11 +13,7 @@
     "coverage/**",
     "cspell.json"
   ],
-  "ignoreRegExpList": [
-    "AnalyserNode",
-    "createAnalyser",
-    "data:[a-z/]+;base64,[A-Za-z0-9+/=]+"
-  ],
+  "ignoreRegExpList": ["AnalyserNode", "createAnalyser", "data:[a-z/]+;base64,[A-Za-z0-9+/=]+"],
   "words": [
     "aformat",
     "apad",
@@ -25,6 +21,8 @@
     "crossfades",
     "ghpages",
     "glassmorphism",
+    "nojekyll",
+    "predeploy",
     "silencedetect",
     "teleporter",
     "ttfb",
