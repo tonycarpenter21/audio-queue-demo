@@ -9,7 +9,7 @@
  */
 import { getAllChannelsInfo, setQueueConfig } from 'audioq';
 import type { AudioInfo } from 'audioq';
-import { postReport } from './report';
+import { downloadReport, postReport } from './report';
 
 /** One line of the recording. `t` is milliseconds since recording started. */
 interface RecordedEvent {
@@ -31,8 +31,18 @@ const PAGE_EVENTS: readonly string[] = ['pagehide', 'pageshow', 'focus', 'blur',
 const requestedAtStartup: boolean =
   import.meta.env.VITE_DEVICE_QA === 'true' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('record');
 
+/** Sent on `window` when a recording starts, for the debug console's button. */
+export const RECORDING_STARTED_EVENT: string = 'audioq-demo:recording-started';
+
 let started = false;
 let events: RecordedEvent[] = [];
+
+/**
+ * Whether audioq's event lines also go to the browser's console, and so to the on-page debug
+ * console, while a recording runs. The debug console's "audioq events" button sets it; the
+ * recording gets every line either way.
+ */
+let eventsShownInConsole: boolean = requestedAtStartup;
 const start = typeof performance === 'undefined' ? 0 : performance.now();
 
 const record = (kind: RecordedEvent['kind'], text: string, data?: unknown): void => {
@@ -68,43 +78,83 @@ const samplePosition = (): void => {
   record('position', text);
 };
 
-/** The floating panel: event count, a note field and Send. Plain DOM, outside React. */
+const PANEL_STYLE: string =
+  'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:8px;border-radius:8px;' +
+  'background:#1f2937;color:#fff;font:13px sans-serif;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px #0008';
+const BUTTON_STYLE: string = 'padding:8px;font:14px sans-serif;';
+
+/** An element of the panel. The class names are for the end-to-end checks; the look is `style`. */
+const panelElement = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, style: string = ''): HTMLElementTagNameMap[K] => {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.style.cssText = style;
+  return element;
+};
+
+const panelButton = (className: string, text: string): HTMLButtonElement => {
+  const button = panelElement('button', className, BUTTON_STYLE);
+  button.textContent = text;
+  return button;
+};
+
+/** The page keeps this much room at its end, and the dock and the debug console stay above the panel. */
+const reserveRoomFor = (panel: HTMLElement): void => {
+  const reserve = (): void =>
+    document.documentElement.style.setProperty('--recording-panel-height', `${String(panel.offsetHeight + 16)}px`);
+  new ResizeObserver(reserve).observe(panel);
+  reserve();
+};
+
+/**
+ * The floating panel. Plain DOM, outside React. From the top: what is being recorded (always, so a
+ * recording that follows a send shows as running), what became of the last send, a note field,
+ * Send, and Download once a send has failed (no computer to send to).
+ */
 const showPanel = (): void => {
-  const panel = document.createElement('div');
-  panel.style.cssText =
-    'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:8px;border-radius:8px;' +
-    'background:#1f2937;color:#fff;font:13px sans-serif;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px #0008';
-  const status = document.createElement('div');
-  const note = document.createElement('textarea');
+  const panel = panelElement('div', 'recording-panel', PANEL_STYLE);
+  const status = panelElement('div', 'recording-status');
+  const result = panelElement('div', 'recording-result', 'display:none;');
+  const note = panelElement('textarea', 'recording-note', 'width:100%;box-sizing:border-box;font:13px sans-serif;');
   note.placeholder = 'What did you do, and what did you hear? (e.g. "paused on lock screen, opened Messages, audio started by itself")';
   note.rows = 2;
-  note.style.cssText = 'width:100%;box-sizing:border-box;font:13px sans-serif;';
-  const send = document.createElement('button');
-  send.textContent = 'Send recording';
-  send.style.cssText = 'padding:8px;font:14px sans-serif;';
-  const refresh = (message?: string): void => {
-    status.textContent = message ?? `● Recording: ${String(events.length)} events. Do the test, then describe it and send.`;
+  const send = panelButton('recording-send', 'Send recording');
+  const download = panelButton('recording-download', 'Download recording');
+  download.style.display = 'none';
+  let handedOver = false;
+  const refresh = (): void => {
+    const name = handedOver ? 'New recording' : 'Recording';
+    status.textContent = `● ${name}: ${String(events.length)} events. Do the test, then describe it and send.`;
+  };
+  const report = (): object => ({ events, kind: 'session-recording', note: note.value });
+  /** After a send or a download: says what became of it, and the recording starts over. */
+  const startNextRecording = (message: string): void => {
+    events = [];
+    note.value = '';
+    handedOver = true;
+    result.textContent = message;
+    result.style.display = '';
+    refresh();
   };
   send.addEventListener('click', () => {
-    const body = { events, kind: 'session-recording', note: note.value };
-    void postReport(body).then((saved) => {
-      if (saved?.ok === true) {
-        events = [];
-        note.value = '';
-      }
-      refresh(saved?.message);
+    void postReport(report()).then((saved) => {
+      if (saved.ok) return startNextRecording(saved.message);
+      // Nothing is lost: the recording goes on, and can be saved on the device itself
+      result.textContent = `${saved.message} Or use Download recording.`;
+      result.style.display = '';
+      download.style.display = '';
     });
   });
-  panel.append(status, note, send);
+  download.addEventListener('click', () => {
+    const fileName = `audioq-recording-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    downloadReport(report(), fileName);
+    startNextRecording(`Downloaded: ${fileName}`);
+  });
+  panel.append(status, result, note, send, download);
   document.body.appendChild(panel);
-  // The page keeps this much room at its end, and the phone layout's dock stays above the panel
-  const reserveRoom = (): void =>
-    document.documentElement.style.setProperty('--recording-panel-height', `${String(panel.offsetHeight + 16)}px`);
-  new ResizeObserver(reserveRoom).observe(panel);
-  reserveRoom();
+  reserveRoomFor(panel);
   refresh();
   setInterval(() => {
-    if (document.activeElement !== note && status.textContent.startsWith('●')) refresh();
+    if (document.activeElement !== note) refresh();
   }, 1000);
 };
 
@@ -116,6 +166,14 @@ export const recordTestStep = (text: string): void => {
 /** Whether the page was opened with `?record`. */
 export const recordingRequested = (): boolean => requestedAtStartup;
 
+/** Whether a recording is running (it runs until the page is closed). */
+export const isSessionRecording = (): boolean => started;
+
+/** Shows or hides audioq's event lines in the console while a recording runs; the recording keeps them. */
+export const setEventsShownInConsole = (shown: boolean): void => {
+  eventsShownInConsole = shown;
+};
+
 /**
  * Starts recording if the page was opened with `?record`, or always when `always` is true (a
  * diagnostics test that needs a recording). Safe to call more than once.
@@ -123,13 +181,14 @@ export const recordingRequested = (): boolean => requestedAtStartup;
 export const startSessionRecording = (always: boolean = false): void => {
   if (import.meta.env.VITE_DEVICE_QA !== 'true' || (!requestedAtStartup && !always) || started) return;
   started = true;
-  // audioq's debug log goes to the recording, and on to the on-page debug console as before.
+  // The recording needs audioq's debug log, so it turns it on and keeps it on; the debug console's
+  // button only decides whether the event lines are also passed on to the console.
   setQueueConfig({
     debug: true,
     logger: {
       debug: (...args: unknown[]): void => {
         record('audioq', String(args[0]), args[1]);
-        console.debug(...args);
+        if (eventsShownInConsole) console.debug(...args);
       },
       error: (...args: unknown[]): void => {
         record('audioq', `error: ${String(args[0])}`, args[1]);
@@ -146,4 +205,5 @@ export const startSessionRecording = (always: boolean = false): void => {
   setInterval(samplePosition, POSITION_EVERY_MS);
   record('page', `recording started on ${window.location.pathname}`);
   showPanel();
+  window.dispatchEvent(new Event(RECORDING_STARTED_EVENT));
 };

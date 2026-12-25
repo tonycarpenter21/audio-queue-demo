@@ -41,6 +41,8 @@ function AppRoutes({ examples, onFadeOptionChange, visualizerRefs }: AppRoutesPr
       {routableTabs.map((tab: ExampleTabs) => (
         <Route element={createExampleTabRoute(tab)} key={tab} path={ExampleTabRoutes[tab]} />
       ))}
+      {/* Any other address (a mistyped link, /diagnostics on the public site) shows the first tab */}
+      <Route element={<Navigate replace to={ExampleTabRoutes[ExampleTabs.QUEUE_MANAGEMENT]} />} path="*" />
     </Routes>
   );
 }

@@ -1,10 +1,13 @@
 /**
- * End-to-end check of the built demo in Chromium: every tab is exercised and the page must not
- * throw. Needs Playwright with Chromium (npx playwright install chromium) and a build:
+ * End-to-end check of the built demo in Chromium: every tab is exercised, and the page must not
+ * throw or make a request that fails. Needs Playwright with Chromium (npx playwright install
+ * chromium) and both builds, which this makes first:
  *   npm run e2e
- * The build is served with HTTP Range support, like GitHub Pages (seeking needs it).
+ * It walks the device-testing build (build/, served with HTTP Range support, which seeking
+ * needs), then opens the public build (build-public/) on a server that answers like GitHub Pages.
  */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { startServer } = require('./server');
 
@@ -17,7 +20,10 @@ try {
 }
 
 const PORT = 8765;
-const BASE = `http://localhost:${PORT}/audio-queue-demo`;
+const HOST = '127.0.0.1';
+const BASE = `http://${HOST}:${PORT}/audio-queue-demo`;
+const SITE = `http://${HOST}:${PORT + 1}/audio-queue-demo`;
+const demo = path.join(__dirname, '..', '..');
 const checks = [];
 const check = async (name, run) => {
   try {
@@ -28,14 +34,45 @@ const check = async (name, run) => {
   }
 };
 
+/**
+ * Notes, in `problems`, every request of a page that fails or is answered with an error. A sound
+ * whose download the page itself canceled (a stop, a tab change) is not one.
+ */
+const watchRequests = (target, label, problems) => {
+  target.on('requestfailed', (request) => {
+    const reason = request.failure()?.errorText;
+    if (request.resourceType() === 'media' && reason === 'net::ERR_ABORTED') return;
+    problems.push(`${label}: ${request.method()} ${request.url()} failed (${reason})`);
+  });
+  target.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${label}: HTTP ${response.status()} for ${response.url()}`);
+  });
+};
+
+/** Reads the report a page says it saved ("Saved on your computer: qa-reports/…") and removes the file. */
+const readSavedReport = (message) => {
+  const file = path.join(demo, message.replace(/^.*: /, '').trim());
+  const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.unlinkSync(file);
+  return report;
+};
+
 (async () => {
-  const server = startServer(path.join(__dirname, '..', '..', 'build'), PORT);
+  for (const build of ['build', 'build-public']) {
+    if (fs.existsSync(path.join(demo, build, 'index.html'))) continue;
+    console.error(`No ${build}/ to test: npm run e2e makes both builds first.`);
+    process.exit(2);
+  }
+  const server = startServer(path.join(demo, 'build'), PORT, { host: HOST });
+  const siteServer = startServer(path.join(demo, 'build-public'), PORT + 1, { host: HOST, missing: '404-page' });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { height: 900, width: 1280 } });
   const errors = [];
+  const failedRequests = [];
   const logs = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => logs.push(message.text()));
+  watchRequests(page, 'page', failedRequests);
   const click = (name) => page.getByRole('button', { exact: false, name }).first().click();
   const openTab = async (label) => {
     await click('More Examples');
@@ -230,6 +267,82 @@ const check = async (name, run) => {
     assert.match(await text('.fade-controls-code'), /setChannelWebAudio\(0, 'auto'\)/);
   });
 
+  await check('pause & resume: the buttons stop a channel where it is and continue it from there', async () => {
+    // How far the visual queue's bar of channel 1 has moved (a percentage of the 2:47 music track)
+    const position = async () =>
+      parseFloat(
+        await page
+          .locator('.channel-visualizer')
+          .nth(1)
+          .locator('.audio-file-progress')
+          .evaluate((bar) => bar.style.width)
+      );
+    const enabled = (name) => page.getByRole('button', { exact: true, name }).isEnabled();
+    const standsStill = async (after) => {
+      await page.waitForTimeout(500);
+      const before = await position();
+      await page.waitForTimeout(700);
+      assert.equal(await position(), before, `channel 1 kept playing after ${after}`);
+      return before;
+    };
+    const moves = async (after, from) => {
+      await page.waitForTimeout(1200);
+      const now = await position();
+      assert.ok(now > from && now < from + 2, `channel 1 is at ${now}% after ${after}, it was paused at ${from}%`);
+    };
+    await click('Add Sound To Queue (Channel 1)');
+    await moves('queueing', 0);
+    assert.deepEqual([await enabled('Pause Channel 1'), await enabled('Resume Channel 1')], [true, false]);
+
+    await click('Pause Channel 1');
+    const pausedAt = await standsStill('Pause Channel 1');
+    assert.deepEqual([await enabled('Pause Channel 1'), await enabled('Resume Channel 1')], [false, true]);
+    await click('Resume Channel 1');
+    await moves('Resume Channel 1', pausedAt);
+
+    await click('Toggle Pause Channel 1');
+    const toggledAt = await standsStill('Toggle Pause Channel 1');
+    await click('Toggle Pause Channel 1');
+    await moves('Toggle Pause Channel 1', toggledAt);
+
+    await click('Pause All Channels');
+    const allPausedAt = await standsStill('Pause All Channels');
+    assert.equal(await enabled('Resume All Channels'), true);
+    await click('Resume All Channels');
+    await moves('Resume All Channels', allPausedAt);
+  });
+
+  await check('priority sounds: a priority sound goes next in line, and an interrupting one plays at once', async () => {
+    await openTab('Add Priority Sound');
+    assert.equal(await page.title(), 'Priority Sounds - AudioQ Demo');
+    // The buttons pick a voice clip at random: choose for them, so the three sounds differ
+    const nextClip = (index) => page.evaluate((value) => (Math.random = () => value), (index + 0.5) / 7);
+    const queue = () => page.locator('.channel-visualizer').first().locator('.audio-file-text').allInnerTexts();
+    await nextClip(3);
+    await click('Add Sound To End Of Queue (Channel 0)');
+    await nextClip(1);
+    await click('Add Sound To End Of Queue (Channel 0)');
+    await nextClip(6);
+    await click('Add Priority Sound (Channel 0)');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await queue(), ['one_minute_left.mp3', 'red_team_lost_base.mp3', 'blue_team_lost_base.mp3']);
+    await nextClip(4);
+    await click('Interrupt And Add Priority Sound (Channel 0)');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await queue(), ['player_has_left_th....mp3', 'red_team_lost_base.mp3', 'blue_team_lost_base.mp3']);
+    const playing = page.locator('.channel-visualizer').first().locator('.audio-file').first().locator('.audio-file-progress');
+    assert.ok(parseFloat(await playing.evaluate((bar) => bar.style.width)) > 0, 'the interrupting sound is not playing');
+  });
+
+  await check('an address that is not a page shows the first tab', async () => {
+    for (const address of ['no-such-page', 'other-features', 'playlist/extra']) {
+      await page.goto(`${BASE}/${address}`);
+      await page.waitForURL(`${BASE}/queue-management`, { timeout: 5000 });
+      assert.equal(await page.title(), 'Queue Management - AudioQ Demo');
+      assert.ok((await page.locator('.channel-section').count()) > 0, `${address} shows no examples`);
+    }
+  });
+
   await check('diagnostics: an experiment runs and its report is saved', async () => {
     await page.goto(`${BASE}/diagnostics`);
     const item = page.locator('.diagnostics-item', { hasText: 'audioq queue (current library)' });
@@ -237,24 +350,13 @@ const check = async (name, run) => {
     await item.locator('.diagnostics-result').waitFor({ timeout: 40000 });
     assert.match(await item.locator('.diagnostics-result').innerText(), /4 of 4 clips played/);
     await page.locator('.diagnostics-saved').waitFor({ timeout: 5000 });
-    const saved = await page.locator('.diagnostics-saved').innerText();
-    const file = path.join(__dirname, '..', '..', saved.replace(/^.*: /, '').trim());
-    const report = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    const report = readSavedReport(await page.locator('.diagnostics-saved').innerText());
     assert.equal(report.results[0].id, 'audioq-queue');
     assert.ok(
       report.results[0].log.some((line) => line.includes('audioq [channel 0] start')),
       'no debug log in the report'
     );
-    require('node:fs').unlinkSync(file);
   });
-
-  const savedReport = async (selector) => {
-    const message = await page.locator(selector).last().innerText();
-    const file = path.join(__dirname, '..', '..', message.replace(/^.*: /, '').trim());
-    const report = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
-    require('node:fs').unlinkSync(file);
-    return report;
-  };
 
   await check('diagnostics: pause tests resume where they paused, and record what was heard', async () => {
     for (const title of [
@@ -279,7 +381,7 @@ const check = async (name, run) => {
       .getByRole('button', { name: 'Every word once' })
       .click();
     await page.waitForTimeout(500);
-    const report = await savedReport('.diagnostics-saved');
+    const report = readSavedReport(await page.locator('.diagnostics-saved').last().innerText());
     assert.equal(report.results.find((result) => result.id === 'pause-plain').heard, 'Every word once');
   });
 
@@ -291,12 +393,9 @@ const check = async (name, run) => {
     await page.waitForTimeout(1200);
     await page.locator('textarea').last().fill('e2e: played, paused');
     await click('Send recording');
-    const status = page.locator('div', { hasText: /^Saved on your computer: / });
-    await status.last().waitFor({ timeout: 10000 });
-    const message = await status.last().innerText();
-    const file = path.join(__dirname, '..', '..', message.replace(/^.*: /, '').trim());
-    const report = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
-    require('node:fs').unlinkSync(file);
+    const saved = page.locator('div', { hasText: /^Saved on your computer: / });
+    await saved.last().waitFor({ timeout: 10000 });
+    const report = readSavedReport(await saved.last().innerText());
     assert.equal(report.kind, 'session-recording');
     assert.equal(report.note, 'e2e: played, paused');
     const texts = report.events.map((event) => event.text);
@@ -306,6 +405,35 @@ const check = async (name, run) => {
       texts.some((text) => /paused; lock screen/.test(text)),
       'no position line'
     );
+  });
+
+  await check('session recording: after a send the panel shows a new recording running, next to what was saved', async () => {
+    const status = page.locator('.recording-status');
+    await page.waitForTimeout(1500);
+    assert.match(await status.innerText(), /^● New recording: \d+ events?\./);
+    assert.equal(await page.locator('.recording-result').isVisible(), true, 'the saved file is no longer named');
+    const count = async () => Number(/(\d+) events?/.exec(await status.innerText())[1]);
+    const before = await count();
+    await click('Toggle Pause (Channel 0)');
+    await page.waitForTimeout(1500);
+    assert.ok((await count()) > before, 'the count of the new recording does not grow');
+    assert.equal(await page.getByRole('button', { name: 'Download recording' }).isVisible(), false, 'Download is for a send that failed');
+  });
+
+  await check('session recording: the page keeps room for the panel, and the debug console opens above it', async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    const panel = await page.locator('.recording-panel').boundingBox();
+    const show = await page.getByRole('button', { name: 'Show Debug Console' }).boundingBox();
+    assert.ok(show.y + show.height <= panel.y, `Show Debug Console ends at ${show.y + show.height}, the panel starts at ${panel.y}`);
+    await click('Show Debug Console');
+    const console_ = await page.locator('.debug-console').boundingBox();
+    assert.ok(
+      console_.y + console_.height <= panel.y,
+      `the console ends at ${console_.y + console_.height}, the panel starts at ${panel.y}`
+    );
+    await page.getByRole('button', { name: '✕' }).click();
+    await click('Stop All Sounds');
   });
 
   await check('diagnostics: the first-fade runs finish and ask what was heard', async () => {
@@ -324,10 +452,7 @@ const check = async (name, run) => {
     await click('Add Sound To End Of Queue (Channel 0)');
     const note = page.locator('div', { hasText: /^Saved on your computer: / });
     await note.last().waitFor({ timeout: 10000 });
-    const message = await note.last().innerText();
-    const file = path.join(__dirname, '..', '..', message.replace(/^.*: /, '').trim());
-    const report = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
-    require('node:fs').unlinkSync(file);
+    const report = readSavedReport(await note.last().innerText());
     assert.equal(report.kind, 'progress-trace');
     assert.ok(report.frames.length >= 10, `${report.frames.length} frames`);
     assert.ok(
@@ -340,6 +465,7 @@ const check = async (name, run) => {
   // side by side, and the dock at the bottom of the screen with the queues and the live panel.
   const phone = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
   phone.on('pageerror', (error) => errors.push(`phone: ${error.message}`));
+  watchRequests(phone, 'phone', failedRequests);
   const tap = async (name) => {
     const button = phone.getByRole('button', { exact: false, name }).first();
     // Under the dock a button cannot be pressed: bring it to the middle of the screen first
@@ -446,25 +572,213 @@ const check = async (name, run) => {
     assert.ok(dock.y > 844 / 2, 'the dock is still in the lower half of the screen');
   });
 
-  await phone.close();
-
-  // Last on purpose: the test turns on the session recording for the rest of the page's life.
-  await check('diagnostics: the lock-screen test plays both channels and records', async () => {
-    await page.goto(`${BASE}/diagnostics`);
-    const section = page.locator('.lock-screen-test');
-    await section.getByRole('button', { exact: true, name: 'Start' }).click();
-    await page.getByRole('button', { name: 'Send recording' }).waitFor({ timeout: 5000 });
-    await page.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Beeps (channel 0, 40 s)', null, { timeout: 10000 });
-    const playing = await page.evaluate(() => navigator.mediaSession.playbackState);
-    assert.equal(playing, 'playing');
-    await section.getByRole('button', { name: 'Stop' }).click();
-    await page.waitForFunction(() => navigator.mediaSession.playbackState === 'none', null, { timeout: 5000 });
+  await check('phone: while recording, Show Debug Console can be pressed and the console opens above the panel', async () => {
+    await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await phone.waitForTimeout(200);
+    const show = phone.getByRole('button', { name: 'Show Debug Console' });
+    // A press lands on whatever is on top: a button under the dock or the panel would not open the console
+    await show.click({ timeout: 3000 });
+    const [console_, panel] = await Promise.all(
+      ['.debug-console', '.recording-panel'].map((selector) => phone.locator(selector).boundingBox())
+    );
+    assert.ok(
+      console_.y + console_.height <= panel.y,
+      `the console ends at ${console_.y + console_.height}, the panel starts at ${panel.y}`
+    );
+    assert.ok(console_.y >= 0, 'the console starts above the top of the screen');
   });
 
+  await phone.close();
+
+  // Each of the next checks starts a session recording, which lasts as long as its page: a page each.
+  const recordingPage = async (label) => {
+    const fresh = await browser.newPage({ viewport: { height: 900, width: 1280 } });
+    fresh.on('pageerror', (error) => errors.push(`${label}: ${error.message}`));
+    return fresh;
+  };
+  /** Sends the recording with a note, waits until the panel names the file it was saved in, and reads it. */
+  const sendRecording = async (target, note) => {
+    const result = target.locator('.recording-result');
+    const previous = (await result.isVisible()) ? await result.innerText() : '';
+    await target.locator('.recording-panel textarea').fill(note);
+    await target.getByRole('button', { name: 'Send recording' }).click();
+    await target.waitForFunction(
+      (before) => {
+        const text = document.querySelector('.recording-result')?.textContent ?? '';
+        return text !== before && text.startsWith('Saved on your computer: ');
+      },
+      previous,
+      { timeout: 10000 }
+    );
+    return readSavedReport(await result.innerText());
+  };
+
+  await check('diagnostics: the lock-screen test plays both channels, and its recording shows both', async () => {
+    const test = await recordingPage('lock-screen test');
+    watchRequests(test, 'lock-screen test', failedRequests);
+    await test.goto(`${BASE}/diagnostics`);
+    const section = test.locator('.lock-screen-test');
+    await section.getByRole('button', { exact: true, name: 'Start' }).click();
+    await test.getByRole('button', { name: 'Send recording' }).waitFor({ timeout: 5000 });
+    await test.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Beeps (channel 0, 40 s)', null, { timeout: 10000 });
+    assert.equal(await test.evaluate(() => navigator.mediaSession.playbackState), 'playing');
+    await test.waitForTimeout(2500);
+    const report = await sendRecording(test, 'e2e: both channels');
+    const texts = report.events.map((event) => event.text);
+    assert.ok(
+      texts.includes('lock-screen test started: beeps on channel 0 (40 s), music on channel 1'),
+      'the start of the test is not recorded'
+    );
+    const bothPlaying =
+      /^channel 0: Beeps \(channel 0, 40 s\) \d+ ms playing; channel 1: background_music\S* \d+ ms playing; lock screen: playing, "Beeps \(channel 0, 40 s\)"$/;
+    const positions = report.events.filter((event) => event.kind === 'position').map((event) => event.text);
+    assert.ok(
+      positions.some((text) => bothPlaying.test(text)),
+      `no position line with both channels playing: ${positions.join(' | ')}`
+    );
+
+    // A second test on the same page ("Start again") is a recording of its own
+    await section.getByRole('button', { name: 'Start again' }).click();
+    await test.waitForTimeout(2500);
+    assert.match(await test.locator('.recording-status').innerText(), /^● New recording: \d+ events?\./);
+    const second = await sendRecording(test, 'e2e: started again');
+    assert.equal(second.events.filter((event) => event.text.startsWith('lock-screen test started')).length, 1);
+    await section.getByRole('button', { name: 'Stop' }).click();
+    await test.waitForFunction(() => navigator.mediaSession.playbackState === 'none', null, { timeout: 5000 });
+    await test.close();
+  });
+
+  await check('debug console: turning its event log off during a recording keeps audioq lines in the recording', async () => {
+    const test = await recordingPage('event log');
+    watchRequests(test, 'event log', failedRequests);
+    await test.goto(`${BASE}/diagnostics`);
+    const section = test.locator('.lock-screen-test');
+    const toggle = test.getByRole('button', { name: /^audioq events/ });
+    const shown = async () =>
+      (await test.locator('.debug-console-message').allInnerTexts()).filter((line) => line.startsWith('audioq [channel'));
+    await test.getByRole('button', { name: 'Show Debug Console' }).click();
+    await toggle.click();
+    assert.equal(await toggle.innerText(), 'audioq events: On');
+    await section.getByRole('button', { exact: true, name: 'Start' }).click();
+    await test.waitForTimeout(1500);
+    assert.equal(await toggle.innerText(), 'audioq events: On', 'starting a recording changed what the console shows');
+    assert.ok((await shown()).length > 0, 'the console shows no audioq events while its event log is on');
+
+    // dispatchEvent: the recording panel may lie over part of the page; this check is about the log
+    await toggle.dispatchEvent('click');
+    assert.equal(await toggle.innerText(), 'audioq events: Off (still recorded)');
+    const shownBefore = (await shown()).length;
+    await section.getByRole('button', { name: 'Stop' }).dispatchEvent('click');
+    await section.getByRole('button', { name: 'Start again' }).dispatchEvent('click');
+    await test.waitForTimeout(2000);
+    assert.equal((await shown()).length, shownBefore, 'the console still shows audioq events with its event log off');
+    const report = await sendRecording(test, 'e2e: event log turned off');
+    const afterStop = report.events.slice(report.events.findIndex((event) => event.text === 'lock-screen test stopped'));
+    const recorded = afterStop.filter((event) => event.kind === 'audioq').map((event) => event.text);
+    assert.ok(
+      recorded.includes('audioq [channel 0] start'),
+      `audioq lines recorded after the event log was turned off: ${recorded.join(' | ')}`
+    );
+    assert.ok(recorded.includes('audioq [channel 1] start'), 'no start of channel 1 in the recording');
+    await test.close();
+  });
+
+  await check('debug console: a recording started while its event log is off says so on the button', async () => {
+    const test = await recordingPage('event log label');
+    watchRequests(test, 'event log label', failedRequests);
+    await test.goto(`${BASE}/diagnostics`);
+    await test.getByRole('button', { name: 'Show Debug Console' }).click();
+    const toggle = test.getByRole('button', { name: /^audioq events/ });
+    assert.equal(await toggle.innerText(), 'audioq events: Off');
+    await test.locator('.lock-screen-test').getByRole('button', { exact: true, name: 'Start' }).click();
+    await test.waitForTimeout(1000);
+    assert.equal(await toggle.innerText(), 'audioq events: Off (still recorded)');
+    assert.equal(
+      await test.locator('.debug-console-message', { hasText: 'audioq [channel' }).count(),
+      0,
+      'the console shows events with its event log off'
+    );
+    await test.locator('.lock-screen-test').getByRole('button', { name: 'Stop' }).dispatchEvent('click');
+    await test.close();
+  });
+
+  await check('session recording: when the send fails, the recording can be downloaded instead', async () => {
+    const test = await recordingPage('download');
+    // No computer to send to, as on the public address or with the server stopped
+    await test.route('**/__qa', (route) => route.fulfill({ body: 'no', status: 500 }));
+    await test.goto(`${BASE}/queue-management?record`);
+    await test.getByRole('button', { exact: false, name: 'Add Sound To End Of Queue (Channel 0)' }).click();
+    await test.waitForTimeout(800);
+    await test.locator('.recording-panel textarea').fill('e2e: could not send');
+    await test.getByRole('button', { name: 'Send recording' }).click();
+    const result = test.locator('.recording-result');
+    await result.waitFor({ timeout: 5000 });
+    assert.match(await result.innerText(), /^Could not save \(HTTP 500\)\..*Download recording/);
+    assert.equal(await test.locator('.recording-panel textarea').inputValue(), 'e2e: could not send', 'the note is kept for the download');
+    const [download] = await Promise.all([test.waitForEvent('download'), test.getByRole('button', { name: 'Download recording' }).click()]);
+    assert.match(download.suggestedFilename(), /^audioq-recording-.*\.json$/);
+    const report = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+    assert.equal(report.kind, 'session-recording');
+    assert.equal(report.note, 'e2e: could not send');
+    assert.ok(report.audioqVersion.startsWith('3.'), 'the download has no device and build information');
+    assert.ok(
+      report.events.some((event) => event.text === 'audioq [channel 0] start'),
+      'the download has no events'
+    );
+    await test.waitForTimeout(1200);
+    assert.match(await test.locator('.recording-status').innerText(), /^● New recording: \d+ events?\./);
+    await test.close();
+  });
+
+  // The public build, served as GitHub Pages serves it: an address without a file is a 404 with
+  // 404.html, which sends the browser to the app with the address in the query string.
+  const site = await browser.newPage({ viewport: { height: 900, width: 1280 } });
+  const siteRequests = [];
+  site.on('pageerror', (error) => errors.push(`public site: ${error.message}`));
+  watchRequests(site, 'public site', siteRequests);
+
+  await check('public site: a deep link arrives through the 404 page with its query and hash, and the tab works', async () => {
+    await site.goto(`${SITE}/playlist?x=1&z=2#y`);
+    await site.waitForURL(`${SITE}/playlist?x=1&z=2#y`, { timeout: 5000 });
+    assert.deepEqual(
+      siteRequests.splice(0),
+      [`public site: HTTP 404 for ${SITE}/playlist?x=1&z=2`],
+      'GitHub Pages answers a deep link with 404.html'
+    );
+    await site.locator('.v3-panel').waitFor({ timeout: 5000 });
+    assert.equal(await site.title(), 'Playlist - AudioQ Demo');
+    assert.match(await site.locator('.footer-version').innerText(), /Package Version: 3\./);
+    await site.getByRole('button', { name: 'Queue A Playlist (Channel 0)' }).click();
+    await site.waitForTimeout(1500);
+    assert.match((await site.locator('.v3-panel').innerText()).replace(/\s+/g, ' '), /Background Music 0:0\d \/ 2:47 · 1x · playing/);
+    await site.getByRole('button', { name: 'Stop All Sounds' }).click();
+  });
+
+  await check('public site: no device-testing tools; their addresses show the first tab', async () => {
+    await site.goto(`${SITE}/diagnostics`);
+    await site.waitForURL(`${SITE}/queue-management`, { timeout: 5000 });
+    assert.ok((await site.locator('.channel-section').count()) > 0, 'the first tab shows no examples');
+    assert.equal(await site.getByText('Device Diagnostics').count(), 0, 'the footer links to the diagnostics page');
+    await site.goto(`${SITE}/queue-management?record`);
+    await site.locator('.channel-section').first().waitFor({ timeout: 5000 });
+    await site.waitForTimeout(500);
+    assert.equal(await site.getByRole('button', { name: 'Send recording' }).count(), 0, '?record starts a session recording');
+    siteRequests.splice(
+      0,
+      siteRequests.length,
+      ...siteRequests.filter((line) => !/HTTP 404 for \S+\/(diagnostics|queue-management\?record)$/.test(line))
+    );
+  });
+
+  await check('public site: no failed requests', async () => assert.deepEqual(siteRequests, []));
+  await site.close();
+
   await check('no page errors', async () => assert.deepEqual(errors, []));
+  await check('no failed requests', async () => assert.deepEqual(failedRequests, []));
 
   await browser.close();
   server.close();
+  siteServer.close();
   checks.forEach((line) => console.log(line));
   const failed = checks.filter((line) => line.startsWith('✖')).length;
   console.log(failed === 0 ? `${checks.length} checks passed` : `${failed} of ${checks.length} checks failed`);

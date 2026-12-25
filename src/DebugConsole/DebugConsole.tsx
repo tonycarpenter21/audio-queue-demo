@@ -2,7 +2,7 @@
 import { type JSX, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { setQueueConfig } from 'audioq';
-import { recordingRequested } from '../Diagnostics/sessionRecorder';
+import { isSessionRecording, RECORDING_STARTED_EVENT, recordingRequested, setEventsShownInConsole } from '../Diagnostics/sessionRecorder';
 import './DebugConsole.css';
 
 const SHOW_EVENT: string = 'audioq-demo:show-debug-console';
@@ -22,13 +22,18 @@ function DebugConsole(): JSX.Element {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isVisible, setIsVisible] = useState<boolean>(false);
   // audioq's debug log: every queue event, logged through console.debug into this console
-  // (already on while a ?record session recording runs)
+  // (already on when the page is opened with ?record)
   const [isEventLogOn, setIsEventLogOn] = useState<boolean>(recordingRequested());
+  const [isRecording, setIsRecording] = useState<boolean>(isSessionRecording());
 
   const toggleEventLog = (): void => {
-    setQueueConfig({ debug: !isEventLogOn });
-    setIsEventLogOn(!isEventLogOn);
+    const on: boolean = !isEventLogOn;
+    setEventsShownInConsole(on);
+    // A session recording needs audioq's debug log whatever this console shows, and keeps it on
+    if (!isSessionRecording()) setQueueConfig({ debug: on });
+    setIsEventLogOn(on);
   };
+  const eventLogState: string = isEventLogOn ? 'On' : isRecording ? 'Off (still recorded)' : 'Off';
   const logsEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,8 +119,13 @@ function DebugConsole(): JSX.Element {
 
   useEffect(() => {
     const show = (): void => setIsVisible(true);
+    const recordingStarted = (): void => setIsRecording(true);
     window.addEventListener(SHOW_EVENT, show);
-    return (): void => window.removeEventListener(SHOW_EVENT, show);
+    window.addEventListener(RECORDING_STARTED_EVENT, recordingStarted);
+    return (): void => {
+      window.removeEventListener(SHOW_EVENT, show);
+      window.removeEventListener(RECORDING_STARTED_EVENT, recordingStarted);
+    };
   }, []);
 
   // Auto-scroll to bottom when new logs added
@@ -153,9 +163,9 @@ function DebugConsole(): JSX.Element {
             aria-pressed={isEventLogOn}
             className={`debug-console-button ${isEventLogOn ? 'debug-console-button-on' : ''}`}
             onClick={toggleEventLog}
-            title="setQueueConfig({ debug: true }): log every audioq event here"
+            title="setQueueConfig({ debug: true }): log every audioq event here. A session recording keeps the events either way."
           >
-            audioq events: {isEventLogOn ? 'On' : 'Off'}
+            audioq events: {eventLogState}
           </button>
           <button className="debug-console-button" onClick={handleClear} title="Clear logs">
             Clear

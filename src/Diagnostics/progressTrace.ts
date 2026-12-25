@@ -82,7 +82,7 @@ export const traceProgressBars = (label: string): void => {
       return;
     }
     tracing = false;
-    void postReport({ frames, kind: 'progress-trace', label }).then((saved) => announce(saved?.message ?? 'Trace done'));
+    void postReport({ frames, kind: 'progress-trace', label }).then((saved) => announce(saved.message));
   };
   requestAnimationFrame(frame);
 };

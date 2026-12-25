@@ -5,7 +5,7 @@ import { EXPERIMENTS, Experiment, ExperimentResult } from './experiments';
 import { FADE_START_EXPERIMENTS } from './fadeStartExperiments';
 import LockScreenTest from './LockScreenTest';
 import { PAUSE_EXPERIMENTS } from './pauseExperiments';
-import { postReport, SaveState, withDeviceInfo } from './report';
+import { downloadReport, postReport, Saved } from './report';
 import './DiagnosticsPage.css';
 
 /** Short voice clips (1-2 s), like the Queue Management tab. */
@@ -17,13 +17,13 @@ const ALL_EXPERIMENTS: readonly Experiment[] = [...EXPERIMENTS, ...PAUSE_EXPERIM
 const HEARD: readonly string[] = ['Every word once', 'A word was skipped', 'A word repeated', 'Silence after the pause'];
 
 /** Sends the results to the phone server, which saves them under qa-reports/ on the computer. */
-const saveReport = (results: ExperimentResult[]): Promise<SaveState> => postReport({ results });
+const saveReport = (results: ExperimentResult[]): Promise<Saved> => postReport({ results });
 
 /** Runs device experiments one tap at a time and reports what happened. */
 function DiagnosticsPage(): JSX.Element {
   const [results, setResults] = useState<ExperimentResult[]>([]);
   const [running, setRunning] = useState<string | undefined>(undefined);
-  const [saved, setSaved] = useState<SaveState>(undefined);
+  const [saved, setSaved] = useState<Saved | undefined>(undefined);
 
   // Called directly from the tap: experiments start their first sound synchronously.
   const run = (experiment: Experiment): void => {
@@ -42,13 +42,7 @@ function DiagnosticsPage(): JSX.Element {
     setSaved(await saveReport(next));
   };
 
-  const download = (): void => {
-    const blob = new Blob([JSON.stringify(withDeviceInfo({ results }), null, 2)], { type: 'application/json' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `audioq-qa-${Date.now()}.json`;
-    link.click();
-  };
+  const download = (): void => downloadReport({ results }, `audioq-qa-${Date.now()}.json`);
 
   return (
     <div className="diagnostics content-container">
@@ -90,7 +84,12 @@ function DiagnosticsPage(): JSX.Element {
           );
         })}
       </ol>
-      {saved && <p className={saved.ok ? 'diagnostics-saved' : 'diagnostics-unsaved'}>{saved.message}</p>}
+      {saved && (
+        <p className={saved.ok ? 'diagnostics-saved' : 'diagnostics-unsaved'}>
+          {saved.message}
+          {!saved.ok && ' Or use Download report.'}
+        </p>
+      )}
       <button className="button" disabled={results.length === 0} onClick={download}>
         Download report
       </button>
