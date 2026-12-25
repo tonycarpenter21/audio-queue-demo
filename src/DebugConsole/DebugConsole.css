@@ -141,9 +141,8 @@
   flex: 1;
   margin: 0;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-  word-break: break-word;
 }
 
 .debug-console-show-button {

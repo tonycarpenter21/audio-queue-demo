@@ -109,12 +109,12 @@ body {
   margin-bottom: var(--space-3);
   max-width: 300px;
   min-height: 2.5rem;
+  overflow-wrap: break-word;
   padding: var(--space-3) var(--space-6);
   position: relative;
   text-align: center;
   transition: none;
   white-space: normal;
-  word-wrap: break-word;
 }
 
 .button:hover {
@@ -164,9 +164,9 @@ body {
 @media (width <= 800px) {
   .button {
     font-size: 0.75rem;
+    overflow-wrap: anywhere;
     padding: var(--space-2) var(--space-4);
     white-space: normal;
-    word-break: break-word;
   }
 }
 
