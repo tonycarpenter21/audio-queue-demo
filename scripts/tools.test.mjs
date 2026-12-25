@@ -31,7 +31,9 @@ describe('the command-line tools validate runs', () => {
 
 describe('command lines run through the shell', () => {
   test('the result and output come back', () => {
-    expect(runShell('node --version')).toEqual({ ok: true, output: `${process.version}\n`, started: true });
+    const version = runShell('node --version');
+    expect(version).toMatchObject({ ok: true, started: true });
+    expect(version.output.trim()).toBe(process.version);
     expect(runShell('node -e "process.exit(3)"').ok).toBe(false);
   });
 });

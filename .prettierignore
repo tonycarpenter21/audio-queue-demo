@@ -1,5 +1,6 @@
 # Build outputs
 build/
+build-public/
 dist/
 
 # Docusaurus files
