@@ -24,9 +24,11 @@ export default [
   { plugins: { perfectionist } },
   {
     plugins: { 'react-hooks': pluginReactHooks },
+    // The two rules of hooks. The plugin's recommended set also holds the React Compiler's rules,
+    // which are for code built with that compiler; the demo is not.
     rules: {
-      ...pluginReactHooks.configs.recommended.rules,
-      'react-hooks/exhaustive-deps': 'error'
+      'react-hooks/exhaustive-deps': 'error',
+      'react-hooks/rules-of-hooks': 'error'
     }
   },
   {
