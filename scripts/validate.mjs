@@ -158,8 +158,10 @@ const checks = [
           'end-to-end',
           () => {
             const result = spawnSync(process.execPath, ['scripts/e2e/run.js'], { cwd: root, encoding: 'utf8' });
-            const output = `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? `Could not start: ${result.error.message}` : ''}`;
-            return { ok: result.status === 0, output };
+            const printed = `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? `Could not start: ${result.error.message}` : ''}`;
+            // Of a long walkthrough, show what failed, not the checks that passed
+            const output = printed.split('\n').filter((line) => !/^(✔|Diagnostics report saved)/.test(line));
+            return { ok: result.status === 0, output: output.join('\n') };
           }
         ]
       ])

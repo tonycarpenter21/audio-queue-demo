@@ -315,22 +315,24 @@ const readSavedReport = (message) => {
   await check('priority sounds: a priority sound goes next in line, and an interrupting one plays at once', async () => {
     await openTab('Add Priority Sound');
     assert.equal(await page.title(), 'Priority Sounds - AudioQ Demo');
-    // The buttons pick a voice clip at random: choose for them, so the three sounds differ
-    const nextClip = (index) => page.evaluate((value) => (Math.random = () => value), (index + 0.5) / 7);
-    const queue = () => page.locator('.channel-visualizer').first().locator('.audio-file-text').allInnerTexts();
-    await nextClip(3);
-    await click('Add Sound To End Of Queue (Channel 0)');
-    await nextClip(1);
-    await click('Add Sound To End Of Queue (Channel 0)');
-    await nextClip(6);
-    await click('Add Priority Sound (Channel 0)');
+    // The buttons pick a sound at random: choose for them, so the sounds differ. Channel 1 has the
+    // five sound effects, each long enough to still be playing when the next button is pressed.
+    const nextSound = (index) => page.evaluate((value) => (Math.random = () => value), (index + 0.5) / 5);
+    const visualQueue = page.locator('.channel-visualizer').nth(1);
+    const queue = () => visualQueue.locator('.audio-file-text').allInnerTexts();
+    await nextSound(2);
+    await click('Add Sound To End Of Queue (Channel 1)');
+    await nextSound(0);
+    await click('Add Sound To End Of Queue (Channel 1)');
+    await nextSound(4);
+    await click('Add Priority Sound (Channel 1)');
     await page.waitForTimeout(300);
-    assert.deepEqual(await queue(), ['one_minute_left.mp3', 'red_team_lost_base.mp3', 'blue_team_lost_base.mp3']);
-    await nextClip(4);
-    await click('Interrupt And Add Priority Sound (Channel 0)');
-    await page.waitForTimeout(500);
-    assert.deepEqual(await queue(), ['player_has_left_th....mp3', 'red_team_lost_base.mp3', 'blue_team_lost_base.mp3']);
-    const playing = page.locator('.channel-visualizer').first().locator('.audio-file').first().locator('.audio-file-progress');
+    assert.deepEqual(await queue(), ['long_teleportation.mp3', 'long_teleportation_3.mp3', 'laser_gun_firing.mp3']);
+    await nextSound(1);
+    await click('Interrupt And Add Priority Sound (Channel 1)');
+    await page.waitForTimeout(600);
+    assert.deepEqual(await queue(), ['laser_gun_firing_r....mp3', 'long_teleportation_3.mp3', 'laser_gun_firing.mp3']);
+    const playing = visualQueue.locator('.audio-file').first().locator('.audio-file-progress');
     assert.ok(parseFloat(await playing.evaluate((bar) => bar.style.width)) > 0, 'the interrupting sound is not playing');
   });
 
@@ -338,7 +340,7 @@ const readSavedReport = (message) => {
     for (const address of ['no-such-page', 'other-features', 'playlist/extra']) {
       await page.goto(`${BASE}/${address}`);
       await page.waitForURL(`${BASE}/queue-management`, { timeout: 5000 });
-      assert.equal(await page.title(), 'Queue Management - AudioQ Demo');
+      await page.waitForFunction(() => document.title === 'Queue Management - AudioQ Demo', null, { timeout: 5000 });
       assert.ok((await page.locator('.channel-section').count()) > 0, `${address} shows no examples`);
     }
   });
